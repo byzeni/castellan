@@ -112,6 +112,7 @@ impl Screen {
             if self.known.heroes.contains(&offer.name) {
                 self.notes.upgrades.resting += 1;
             }
+            let is_wall = offer.name == WALL;
             started.push(offer);
             if list == List::Equipment {
                 self.end_celebration().await?;
@@ -120,8 +121,10 @@ impl Screen {
             wish.free = self.free(list).await?;
             match wish.free {
                 Some(0) => break,
-                Some(_) => open = Some(page),
-                None => self.village(list).await?,
+                // The row of the walls is gone until the list is opened again, and there can be
+                // enough elixir left for more.
+                Some(_) if !is_wall => open = Some(page),
+                _ => self.village(list).await?,
             }
         }
         // The Town Hall may only have been waiting for them.
