@@ -73,6 +73,14 @@ impl Memory {
         }
     }
 
+    /// Remembers where a row is now.
+    fn moved(&mut self, list: List, offer: &Offer, page: i32) {
+        let rows = self.list(list).into_iter().flatten();
+        for row in rows.filter(|row| same(&row.offer, offer)) {
+            row.page = page;
+        }
+    }
+
     fn list(&mut self, list: List) -> Option<&mut Vec<Row>> {
         self.lists
             .retain(|(_, when, _)| when.elapsed() < REMEMBERED);
@@ -237,7 +245,10 @@ impl Screen {
         Ok(None)
     }
 
-    /// Turns the list to where a row should be. `None` if it's gone or too expensive.
+    /// Turns the list until a row is in view. `None` if it's gone or too expensive.
+    ///
+    /// It's searched first where the row was, but it can be anywhere: the game sorts by what can
+    /// be paid at the moment.
     async fn find(
         &mut self,
         row: &Row,
@@ -245,29 +256,31 @@ impl Screen {
         page: &mut i32,
     ) -> Result<Option<Offer>, Error> {
         let list = wish.wanted.list;
-        let down = row.page > *page;
-        let mut last = Vec::new();
-        loop {
-            let offers = self.offers(list).await?;
-            if let Some(offer) = offers.iter().find(|offer| same(offer, &row.offer)) {
-                // Right now its price is red if there isn't enough, whatever was read of the
-                // storages. A wall's can be paid with something else.
-                let white = offer.affordable || offer.name == WALL;
-                return Ok((white && wish.affordable(offer)).then(|| offer.clone()));
+        let first = row.page >= *page;
+        for down in [first, !first] {
+            let mut last = Vec::new();
+            for _ in 0..PAGES {
+                let offers = self.offers(list).await?;
+                if let Some(offer) = offers.iter().find(|offer| same(offer, &row.offer)) {
+                    self.notes.upgrades.moved(list, &row.offer, *page);
+                    // Right now its price is red if there isn't enough, whatever was read of the
+                    // storages. A wall's can be paid with something else.
+                    let white = offer.affordable || offer.name == WALL;
+                    return Ok((white && wish.affordable(offer)).then(|| offer.clone()));
+                }
+                // Nothing at all is something else over the list.
+                if offers.is_empty() {
+                    return Ok(None);
+                }
+                if self.is_end(&last, &offers) {
+                    break;
+                }
+                last = offers;
+                self.turn(down).await?;
+                *page += if down { 1 } else { -1 };
             }
-            // Rows above it can have come or gone, so a page more than needed.
-            let past = if down {
-                *page > row.page
-            } else {
-                *page < row.page
-            };
-            if past || self.is_end(&last, &offers) {
-                return Ok(None);
-            }
-            last = offers;
-            self.turn(down).await?;
-            *page += if down { 1 } else { -1 };
         }
+        Ok(None)
     }
 
     /// Whether the list hardly moved from one page to the next, or has nothing.

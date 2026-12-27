@@ -43,6 +43,42 @@ fn reads_how_many_and_what_they_cost() {
     assert_eq!(one("walls-four-no-more.png"), None);
 }
 
+/// The more there are, the smaller the price is written.
+#[test]
+fn reads_what_costs_millions() {
+    let screens = common::root().join("data/screens/upgrades");
+    if !screens.join("walls-of-13-1.png").exists() {
+        return;
+    }
+    let font = common::root().join("data/assets/font/Supercell-Magic.ttf");
+    let lettering = Lettering::new(std::fs::read(font).unwrap()).unwrap();
+    let wrong = |count: u32| {
+        let frame = common::read(&screens.join(format!("walls-of-13-{count}.png")));
+        let read = walls::count(&frame, &lettering, 13);
+        let each = [Resource::Gold, Resource::Elixir].map(|resource| {
+            let button = upgrades::button(&frame, &lettering, resource);
+            let costs = |count| {
+                button.is_some_and(|at| walls::costs(&frame, &lettering, at, count * 1_000_000))
+            };
+            // One and eleven look alike, but there the number of walls tells.
+            let others = [count % 10, count + 1, count + 10];
+            let others = others.into_iter().filter(|n| ![0, 1, count].contains(n));
+            let others: Vec<u32> = others.filter(|n| costs(*n)).collect();
+            let fine = read == Some(count) && costs(count) && others.is_empty();
+            (!fine).then_some((count, resource, read, others))
+        });
+        each.into_iter().flatten().collect::<Vec<_>>()
+    };
+    let wrong: Vec<_> = std::thread::scope(|scope| {
+        let wrong = &wrong;
+        let all: Vec<_> = (1..=21).map(|n| scope.spawn(move || wrong(n))).collect();
+        all.into_iter()
+            .flat_map(|one| one.join().unwrap())
+            .collect()
+    });
+    assert!(wrong.is_empty(), "{wrong:?}");
+}
+
 #[test]
 fn reads_them_in_the_builder_base() {
     let screens = common::root().join("data/screens/upgrades");

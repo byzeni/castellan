@@ -1,6 +1,8 @@
 //! Walls that are selected while the list of upgrades is open: their level, how many there
 //! are, and the buttons that select more.
 
+use std::ops::RangeInclusive;
+
 use coc_game::Frame;
 
 use crate::pixels::patches::filled;
@@ -16,10 +18,19 @@ const BUTTONS: Area = Area::new(left(25.0, 400.0), right(355.0, 632.0));
 /// The sizes of "More", and of "+1" and "+10".
 const MORE: f64 = 12.75;
 const PLUS: f64 = 18.25;
-/// From a button's middle to where the price ends, and its sizes, because long ones are
-/// smaller.
+/// From a button's middle to where the price ends, and how far from there it can be: the game
+/// centers it, so not every price ends in the same place.
 const PRICE: (f64, f64) = (27.5, -29.2);
-const PRICES: [f64; 10] = [11.25, 11.0, 10.5, 10.0, 9.75, 9.5, 9.0, 8.5, 8.0, 7.5];
+const BESIDE: ([f64; 7], [f64; 5]) = (
+    [0.0, -0.5, 0.5, -1.0, 1.0, -1.5, 1.5],
+    [0.0, -0.5, 0.5, -1.0, 1.0],
+);
+/// The size of a price with up to four digits, and of longer ones, which are smaller.
+const PRICE_SIZE: f64 = 11.25;
+const LONG: RangeInclusive<f64> = 9.0..=11.25;
+const MILLIONS: RangeInclusive<f64> = 8.25..=9.5;
+const TEN_MILLIONS: RangeInclusive<f64> = 7.0..=8.0;
+const FINER: f64 = 0.25;
 /// Around a new wall, in parts of the distance between the two buttons it's placed with: how
 /// far below them it stands, half a tile, and an arrow's size. It's this many tiles away.
 const BELOW: f64 = 0.8;
@@ -123,11 +134,21 @@ pub fn extend(frame: &Frame, yes: (f64, f64), no: (f64, f64)) -> Option<((f64, f
 pub fn costs(frame: &Frame, lettering: &Lettering, button: (f64, f64), price: u32) -> bool {
     let scene = Scene::new(frame, lettering);
     let end = scene.place(button).plus(PRICE.0, PRICE.1);
-    if price < 10_000 {
-        return says(&scene, Text::at("", end, PRICES[0]).ends(), price);
-    }
-    let read = |size: &f64| scene.number(&Number::ending(end, *size)) == Some(price);
-    PRICES.iter().any(read)
+    // Without the right size, 13 000 000 can be read as 3 000 000.
+    let sizes = match price.max(1).ilog10() + 1 {
+        ..=4 => return says(&scene, Text::at("", end, PRICE_SIZE).ends(), price),
+        5 | 6 => LONG,
+        7 => MILLIONS,
+        _ => TEN_MILLIONS,
+    };
+    let steps = ((sizes.end() - sizes.start()) / FINER) as u32;
+    let sizes = (0..=steps).map(|step| sizes.start() + FINER * f64::from(step));
+    let (across, down) = BESIDE;
+    let ends = down.map(|y| across.map(|x| end.plus(x, y)));
+    let read = |size: f64, end: &Place| scene.number(&Number::ending(*end, size)) == Some(price);
+    sizes
+        .into_iter()
+        .any(|size| ends.iter().flatten().any(|end| read(size, end)))
 }
 
 /// Whether a text is a number up to four digits, and not one that looks alike. They have no

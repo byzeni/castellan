@@ -138,7 +138,7 @@ fn reads_offers_and_confirmations() {
             "running-heroes",
             "lab-golem",
         ];
-        let expected = there.contains(&name.as_str());
+        let expected = there.contains(&name.as_str()) || name.starts_with("walls-of-13-");
         assert_eq!(upgrades::has_goblin(&frame, List::Army), expected, "{name}");
         assert!(!upgrades::has_goblin(&frame, List::Buildings), "{name}");
     }
