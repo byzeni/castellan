@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.6.1](https://github.com/byzeni/castellan/compare/v0.6.0...v0.6.1) (2026-12-27)
+
+
+### Bug Fixes
+
+* every price of walls is read, and rows that moved in the list are found ([5c5f270](https://github.com/byzeni/castellan/commit/5c5f270430048aa0d3aa78e3df03559a6f0c406a))
+* units that leave the view aren't lost ([791879a](https://github.com/byzeni/castellan/commit/791879a384143bbfba37498a1780276653cda965))
+* walls are paid with gold and elixir in one go ([604fad1](https://github.com/byzeni/castellan/commit/604fad1d7bb081f0b722431fc02990fdf30bbda8))
+
 ## [0.6.0](https://github.com/byzeni/castellan/compare/v0.5.1...v0.6.0) (2026-12-26)
 
 
