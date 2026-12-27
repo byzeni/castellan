@@ -10,7 +10,7 @@ use std::collections::{HashMap, VecDeque};
 use std::time::Duration;
 
 use coc_game::{Frame, Grid};
-use coc_vision::models::fighters::{Fighter, Finds, Kind, Shown};
+use coc_vision::models::fighters::{CARDS, Fighter, Finds, Kind, Shown};
 use coc_vision::pixels::changes::{Changes, Small};
 use coc_vision::{Lettering, gray};
 
@@ -62,6 +62,13 @@ const DUG: Duration = Duration::from_secs(12);
 const BACK_SCORE: f32 = 0.45;
 /// How sure one is that came back.
 const RETURNED: f64 = 0.7;
+/// The same without a limit in time, for one that shows up in two looks in a row, if no other
+/// of its kind is this close, in tiles. A large unit can be found twice.
+const ANOTHER: f64 = 1.5;
+/// A unit this close to where the view ends isn't found any more, in tiles.
+const EDGE: f64 = 0.5;
+/// One that left the view is waited for this long.
+const AWAY: Duration = Duration::from_secs(20);
 /// Colors that differ by less haven't changed since before the battle, or don't move.
 const CHANGED: f64 = 24.0;
 const MOVING: f64 = 8.0;
@@ -145,6 +152,8 @@ struct Track {
     told: bool,
     /// Whether the tag above it just told where it is.
     tagged: bool,
+    /// Whether it walked or flew out of view.
+    away: bool,
     /// Where it was seen the last times, the newest last.
     way: VecDeque<Place>,
 }
@@ -153,6 +162,7 @@ impl Track {
     fn see(&mut self, place: Place, now: Duration) {
         self.place = place;
         self.seen = now;
+        self.away = false;
         self.way.push_back(place);
         if self.way.len() > 4 {
             self.way.pop_front();
@@ -162,6 +172,13 @@ impl Track {
     /// Whether it was in one place when it was last seen, like units that fight.
     fn stands(&self) -> bool {
         self.way.len() > 3 && apart(self.way[3], self.way[1]) < 0.5
+    }
+
+    /// Where it is if it went on as between the last two times it was seen.
+    fn ahead(&self) -> Place {
+        let before = self.way.iter().rev().nth(1).unwrap_or(&self.place);
+        let (a, b) = self.place;
+        (2.0 * a - before.0, 2.0 * b - before.1)
     }
 }
 
@@ -199,6 +216,9 @@ pub struct Follow {
     recent: VecDeque<(Duration, Picture)>,
     waiting: Vec<Landing>,
     tracks: Vec<Track>,
+    /// When it looked last, and what was clearly a unit then that no track explained.
+    looked: Duration,
+    strangers: Vec<(f64, f64)>,
 }
 
 /// How a unit gets around, or what's usual if the tables don't say.
@@ -222,6 +242,8 @@ impl Follow {
             recent: VecDeque::new(),
             waiting: Vec::new(),
             tracks: Vec::new(),
+            looked: Duration::ZERO,
+            strangers: Vec::new(),
         }
     }
 
@@ -444,6 +466,20 @@ impl Follow {
         SLACK + self.walk(&track.name).speed * FASTER * since
     }
 
+    /// How far a place on screen is from where the view ends, in tiles. Less than 0 is out of
+    /// view, which is also what's behind the cards.
+    fn inside(&self, (x, y): (f64, f64)) -> f64 {
+        let frame = &self.before.frame;
+        let (w, h) = (frame.width as f64, frame.height as f64 * CARDS);
+        x.min(w - x).min(y).min(h - y) / self.grid.tile
+    }
+
+    /// Whether a unit that isn't found any more can have left the view.
+    fn can_leave(&self, track: &Track) -> bool {
+        let inside = |place| self.inside(self.body(place, &track.name));
+        inside(track.place).min(inside(track.ahead())) < EDGE
+    }
+
     /// Units that were placed and must have landed by now.
     fn land(&mut self, now: Duration) {
         let (landed, waiting) = std::mem::take(&mut self.waiting)
@@ -463,6 +499,7 @@ impl Follow {
                 dead: false,
                 told: false,
                 tagged: false,
+                away: false,
                 way: VecDeque::from([place]),
             });
         }
@@ -483,6 +520,9 @@ impl Follow {
             .filter(|i| !self.tracks[*i].dead)
             .collect();
 
+        // How far a unit gets from one look to the next.
+        let between = now.saturating_sub(self.looked).as_secs_f64();
+        let step = |name: &str| SLACK + self.walk(name).speed * FASTER * between;
         let costs = living.iter().enumerate().map(|(row, i)| {
             let track = &self.tracks[*i];
             // Only what looks like the hero below its tag is left to explain.
@@ -493,7 +533,9 @@ impl Follow {
             };
             let to = found.iter().map(|f| {
                 let far = apart(self.ground(f, &track.name), track.place) / reach;
-                if far >= 1.0 {
+                // One that was away comes in from the edge.
+                let entered = !track.away || self.inside((f.x, f.y)) < step(&track.name);
+                if far >= 1.0 || !entered {
                     return IMPOSSIBLE;
                 }
                 let doubt = |v: f64| -v.max(0.02).ln();
@@ -534,7 +576,13 @@ impl Follow {
             }
             let track = &self.tracks[*i];
             let mut alive = (track.alive * LIVE_ON).min(SURE);
-            if *to >= found.len() {
+            let missed = *to >= found.len();
+            let away = missed && (track.away || self.can_leave(track));
+            if away {
+                if now.saturating_sub(track.seen) > AWAY {
+                    alive = 0.0;
+                }
+            } else if missed {
                 let (x, y) = self.body(track.place, &track.name);
                 let (changed, moves) = looks(x, y);
                 let unseen = if near.iter().any(|p| apart(*p, track.place) < CROWD) {
@@ -550,9 +598,10 @@ impl Follow {
                 };
                 alive = given(alive, unseen, 1.0);
             }
-            self.tracks[*i].alive = alive;
-            self.tracks[*i].dead = alive < DEAD;
+            let track = &mut self.tracks[*i];
+            (track.alive, track.dead, track.away) = (alive, alive < DEAD, away);
         }
+        self.looked = now;
         explained
     }
 
@@ -588,20 +637,27 @@ impl Follow {
         looks: &dyn Fn(f64, f64) -> (f64, f64),
         explained: &mut [bool],
     ) {
-        for i in 0..self.tracks.len() {
+        let clear = |f: &Fighter| {
+            let (changed, moves) = looks(f.x, f.y);
+            f.score >= BACK_SCORE && moves >= MOVING && changed >= CHANGED
+        };
+        let clear: Vec<bool> = found.iter().map(clear).collect();
+        // The one that was seen last is the likeliest.
+        let mut dead: Vec<usize> = (0..self.tracks.len())
+            .filter(|i| self.tracks[*i].dead && !self.tracks[*i].told)
+            .collect();
+        dead.sort_by_key(|i| std::cmp::Reverse(self.tracks[*i].seen));
+        for i in dead {
             let track = &self.tracks[i];
             let digs = self.walk(&track.name).digs;
             let gone = now.saturating_sub(track.seen);
-            if !track.dead || track.told || gone >= if digs { DUG } else { BACK } {
-                continue;
-            }
+            let lately = gone < if digs { DUG } else { BACK };
             let reach = self.reach(track, now);
             let place = found.iter().enumerate().find_map(|(j, f)| {
-                let (changed, moves) = looks(f.x, f.y);
-                let clear = f.score >= BACK_SCORE && moves >= MOVING && changed >= CHANGED;
                 let place = self.ground(f, &track.name);
                 let fits = apart(place, track.place) < reach && self.likely(f, &track.name) >= 0.4;
-                (!explained[j] && clear && fits).then_some((j, place))
+                let fits = fits && !explained[j] && clear[j];
+                (fits && (lately || self.stays(f, place, &track.name, now))).then_some((j, place))
             });
             if let Some((j, place)) = place {
                 explained[j] = true;
@@ -611,6 +667,21 @@ impl Follow {
                 track.dead = false;
             }
         }
+        let strangers = found.iter().enumerate();
+        let strangers = strangers.filter(|(j, _)| clear[*j] && !explained[*j]);
+        self.strangers = strangers.map(|(_, f)| (f.x, f.y)).collect();
+    }
+
+    /// Whether something that no track explains is one of our units on its own: it was there in
+    /// the last look, too, and isn't a second answer for one that's known.
+    fn stays(&self, found: &Fighter, place: Place, name: &str, now: Duration) -> bool {
+        let between = now.saturating_sub(self.looked).as_secs_f64();
+        let reach = SLACK + self.walk(name).speed * FASTER * between;
+        let near = |(x, y): &(f64, f64)| apart(self.standing(*x, *y, name), place) < reach;
+        let mut living = self.tracks.iter().filter(|t| !t.dead && t.name == name);
+        f64::from(found.ours) > 0.5
+            && self.strangers.iter().any(near)
+            && living.all(|t| apart(t.place, place) > ANOTHER)
     }
 
     /// A unit that nobody placed, of any kind.
@@ -628,16 +699,19 @@ impl Follow {
     }
 
     fn field(&self, others: Vec<Unit>) -> Field {
-        let living = self.tracks.iter().filter(|t| !t.dead);
-        let ours = living.map(|t| Unit {
+        let unit = |t: &Track| Unit {
             name: t.name.clone(),
             ours: true,
             place: t.place,
             sure: t.alive,
             card: t.card,
-        });
-        let mut units: Vec<Unit> = ours.collect();
+        };
+        let living = self.tracks.iter().filter(|t| !t.dead);
+        let (away, here): (Vec<&Track>, Vec<&Track>) = living.partition(|t| t.away);
+        let mut units: Vec<Unit> = here.into_iter().map(unit).collect();
+        // Nobody knows where the others are, and no spell reaches them.
         let groups = groups(&units, &|name| self.walk(name).weight);
+        units.extend(away.into_iter().map(unit));
         units.extend(others);
         Field { units, groups }
     }
@@ -782,7 +856,7 @@ mod tests {
         let walks = [("Archer", false), ("Giant", false), ("Miner", true)];
         let kinds = walks.map(|(name, _)| kind(name));
         let walks = walks.map(|(name, digs)| (name.to_string(), walk(digs)));
-        let frame = Frame::new(16, 16, vec![0; 768]);
+        let frame = Frame::new(1280, 720, vec![0; 1280 * 720 * 3]);
         Follow::new(GRID, &frame, &kinds, walks.into())
     }
 
@@ -866,9 +940,78 @@ mod tests {
             watch(&mut f, 0.5, 5.0, &there, BUSY);
             watch(&mut f, 5.5, 10.0, &[], (0.0, 0.0));
             let far = [seen(&f, name, (9.0, 0.0))];
-            watch(&mut f, 10.5, 11.0, &far, BUSY);
+            watch(&mut f, 10.5, 10.5, &far, BUSY);
             assert_eq!(alive(&f), back, "{name}");
         }
+    }
+
+    /// Walks up and out of view in five seconds.
+    fn leaves(follow: &mut Follow) {
+        follow.placed("Giant", (-19.0, -19.0), seconds(0.0));
+        for i in 0..10 {
+            let place = -19.0 - 0.6 * f64::from(i);
+            let there = [seen(follow, "Giant", (place, place))];
+            let there = if follow.inside((there[0].x, there[0].y)) > 0.0 {
+                &there[..]
+            } else {
+                &[]
+            };
+            let now = 0.5 + f64::from(i) / 2.0;
+            watch(follow, now, now, there, BUSY);
+        }
+    }
+
+    #[test]
+    fn a_unit_that_left_the_view_lives_until_it_is_back() {
+        let mut f = follow();
+        leaves(&mut f);
+        watch(&mut f, 5.5, 15.0, &[], (0.0, 0.0));
+        let field = f.field(Vec::new());
+        assert_eq!((field.units.len(), field.groups.len()), (1, 0));
+        // It doesn't come back in the middle, only at the edge.
+        let middle = [seen(&f, "Giant", (0.0, 0.0))];
+        watch(&mut f, 15.5, 15.5, &middle, BUSY);
+        assert!(f.tracks[0].away);
+        let edge = [seen(&f, "Giant", (-19.5, -21.0))];
+        watch(&mut f, 16.0, 16.0, &edge, BUSY);
+        assert!(!f.tracks[0].away && apart(f.tracks[0].place, (-19.5, -21.0)) < 0.1);
+    }
+
+    #[test]
+    fn a_unit_that_left_the_view_is_not_waited_for_forever() {
+        let mut f = follow();
+        leaves(&mut f);
+        watch(&mut f, 5.5, 26.0, &[], (0.0, 0.0));
+        assert_eq!(alive(&f), 0);
+    }
+
+    #[test]
+    fn a_unit_taken_for_dead_comes_back_if_it_stays_in_sight() {
+        let mut f = follow();
+        f.placed("Archer", (0.0, 0.0), seconds(0.0));
+        let there = [seen(&f, "Archer", (0.0, 0.0))];
+        watch(&mut f, 0.5, 5.0, &there, BUSY);
+        watch(&mut f, 5.5, 15.0, &[], (0.0, 0.0));
+        assert_eq!(alive(&f), 0);
+        let back = [seen(&f, "Archer", (5.0, 0.0))];
+        watch(&mut f, 15.5, 15.5, &back, BUSY);
+        assert_eq!(alive(&f), 0, "once can be a mistake");
+        watch(&mut f, 16.0, 16.0, &back, BUSY);
+        assert_eq!(alive(&f), 1);
+    }
+
+    #[test]
+    fn a_second_answer_for_a_unit_brings_no_other_back() {
+        let mut f = follow();
+        f.placed("Archer", (0.0, 0.0), seconds(0.0));
+        f.placed("Archer", (4.0, 0.0), seconds(0.0));
+        let both = [0.0, 4.0].map(|a| seen(&f, "Archer", (a, 0.0)));
+        watch(&mut f, 0.5, 5.0, &both, BUSY);
+        watch(&mut f, 5.5, 15.0, &both[..1], (0.0, 0.0));
+        assert_eq!(alive(&f), 1);
+        let twice = [0.0, 1.0].map(|a| seen(&f, "Archer", (a, 0.0)));
+        watch(&mut f, 15.5, 18.0, &twice, BUSY);
+        assert_eq!(alive(&f), 1);
     }
 
     #[test]

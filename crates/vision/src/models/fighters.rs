@@ -16,7 +16,7 @@ use crate::models::detector::{MEAN, SPREAD, environment};
 use crate::pixels::resize;
 
 /// Below this part of the frame's height are the cards.
-const CARDS: f64 = 0.8;
+pub const CARDS: f64 = 0.8;
 /// The model never saw larger tiles than this many pixels.
 const WIDEST: f64 = 36.0;
 /// Its input has to be a multiple of this in both directions.

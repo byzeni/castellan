@@ -86,8 +86,9 @@ Each unit has a probability to be alive. How much a look without it says depends
 - Something moves there, like smoke, or others stand close: it's likely hidden.
 
 - It's one that digs, like a Miner: it's below the ground until the next building, so it's kept for about seven seconds, and comes back for twelve. If it died, that's noticed late.
+- It was at the end of the view, or on its way there: it's out of sight, past the screen or behind the cards. It's kept for 20 seconds and expected back at the edge. Until then it's in `units` where it was last seen, but in no group, because no spell reaches it.
 
-One taken for dead comes back if something sure and unexplained moves near it. Tombstones aren't used: there's one per tile at most, and none next to buildings. Neither is health, which can't be read well enough. Units that weren't placed, like the defender's and Skeletons, aren't followed yet.
+One taken for dead comes back within four seconds if something sure and unexplained moves near it. After that it has to be there in two looks in a row, and not next to another of its kind, because a large unit can be found twice. Tombstones aren't used: there's one per tile at most, and none next to buildings. Neither is health, which can't be read well enough. Units that weren't placed, like the defender's and Skeletons, aren't followed yet.
 
 On single Barbarians with a known time of death, 67 to fit the numbers and 35 held back:
 
@@ -102,6 +103,8 @@ On single Barbarians with a known time of death, 67 to fit the numbers and 35 he
 In three attacks with four kinds of troops, on 67 labeled units: 93% are found instead of 87% in single pictures, and 98% of those have the right name. A third of the tracked ones have no label nearby. Some are hidden in a clump, others are gone or somewhere else. How many live at a time can't be checked there, because nobody knows it.
 
 The numbers in `Tuning` depend on how well the network sees. With the three-picture network they still fit: on the 35 held back, 97% of the living are known to live and 16% of the looks after a death still say alive.
+
+Leaving the view and coming back late are only in `follow.rs`, not in `track_units.py`. In 12 recorded attacks, 10% of what the model surely saw as one of our units had nobody following it, instead of 36%. That counts second answers and troops from the Clan Castle, too. The labeled sets and the times of death are as good as before.
 
 ### How often to look
 
