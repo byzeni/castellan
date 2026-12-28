@@ -6,8 +6,8 @@ use coc_game::Frame;
 use coc_vision::Lettering;
 use coc_vision::pixels::resize;
 use coc_vision::screens::windows::{
-    APPRENTICE, LAB_ASSISTANT, ORE_FULL, REQUEST, SPEED_UP, STORAGE_FULL, TREASURY, Window,
-    request_says,
+    APPRENTICE, LAB_ASSISTANT, ORE_FULL, REQUEST, SPEED_UP, STORAGE_FULL, TREASURY, USE_RECIPE,
+    Window, request_says,
 };
 use coc_vision::screens::{battle, menu};
 use coc_vision::text::signs;
@@ -53,12 +53,13 @@ fn only_the_right_window_has_a_button() {
     let Some(lettering) = font("Supercell-Magic.ttf") else {
         return;
     };
-    let windows: [(&str, &Window, (f64, f64)); 7] = [
+    let windows: [(&str, &Window, (f64, f64)); 8] = [
         ("treasury", &TREASURY, (651.0, 523.0)),
         ("request", &REQUEST, (783.0, 498.0)),
         ("lab-assistant", &LAB_ASSISTANT, (1078.0, 297.0)),
         ("apprentice", &APPRENTICE, (1078.0, 297.0)),
         ("speed-up", &SPEED_UP, (674.0, 569.0)),
+        ("use-recipe", &USE_RECIPE, (777.0, 463.0)),
         ("storage-full", &STORAGE_FULL, (640.0, 537.0)),
         ("ore-full", &ORE_FULL, (498.0, 462.0)),
     ];

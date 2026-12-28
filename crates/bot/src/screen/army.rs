@@ -4,7 +4,7 @@ use std::time::{Duration, Instant};
 
 use coc_device::Error;
 use coc_vision::screens::recipes::{self, Imported, Saves};
-use coc_vision::screens::windows::DELETE_RECIPE;
+use coc_vision::screens::windows::{DELETE_RECIPE, USE_RECIPE};
 use humantouch::Point;
 use tracing::{info, warn};
 
@@ -149,6 +149,11 @@ impl Screen {
             if let Some((x, y)) = found {
                 self.tap(*x, *y, 0.05, 0.03).await?;
                 self.pause(1.2, 1.8).await;
+                let okay = |frame: &_, known: &Known| USE_RECIPE.button(frame, &known.lettering);
+                if let Some((x, y)) = self.until(SHOWS, okay).await? {
+                    self.tap(x, y, 0.06, 0.03).await?;
+                    self.pause(1.2, 1.8).await;
+                }
                 return Ok(true);
             }
             self.scroll(SCROLL).await?;

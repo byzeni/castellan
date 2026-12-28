@@ -36,6 +36,11 @@ pub const DELETE_RECIPE: Window = Window {
     title: text("Delete recipe?", 0.4, 207.1, 25.75),
     button: text("Okay", 122.6, 420.4, 22.25),
 };
+/// Asks whether to use a saved army although there are troops in the Clan Castle, which stay.
+pub const USE_RECIPE: Window = Window {
+    title: text("Use Army Recipe?", 1.1, 207.1, 25.5),
+    button: text("Okay", 122.6, 420.4, 22.25),
+};
 /// Asks whether to use one of the few ranked attacks.
 pub const CONFIRM_ATTACK: Window = Window {
     title: text("Confirm Attack", 1.8, 176.0, 25.25),
@@ -124,7 +129,8 @@ pub fn request_says(frame: &Frame, signs: &Lettering, text: &str) -> bool {
 }
 
 /// All of them with a name, for `examples/see`.
-pub const ALL: [(&str, Window); 10] = [
+pub const ALL: [(&str, Window); 11] = [
+    ("Use recipe", USE_RECIPE),
     ("Delete recipe", DELETE_RECIPE),
     ("Treasury", TREASURY),
     ("Request", REQUEST),
