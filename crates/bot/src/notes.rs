@@ -26,6 +26,8 @@ pub struct Notes {
     pub builder_army: Option<BuilderArmy>,
     /// How many bases in a row weren't attacked.
     pub skipped: u32,
+    /// When the season's window was open last.
+    pub season_seen: Option<Instant>,
     /// The village whose battles a challenge of the Clan Games wants, while one runs.
     pub challenge: Option<Village>,
     /// When chores are due again. All others are.

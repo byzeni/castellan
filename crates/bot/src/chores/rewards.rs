@@ -12,24 +12,33 @@ use coc_vision::screens::windows::{ORE_FULL, STORAGE_FULL};
 use tracing::{debug, info};
 
 use super::EVERY_ROUND;
+use crate::known::Known;
 use crate::report::Doing;
 use crate::screen::Screen;
-use crate::screen::home::PATIENCE;
 use crate::screen::view::View;
 
 /// How long until it looks again if there was nothing to claim.
 const AGAIN: Duration = Duration::from_secs(2 * 60 * 60);
 /// How often to look for new rewards of the journey. They wait for days.
 const JOURNEY: Duration = Duration::from_secs(12 * 60 * 60);
+/// The season's button doesn't always say that there's something left, so it's looked at this often
+/// anyway.
+const UNSEEN: Duration = Duration::from_secs(6 * 60 * 60);
 /// How many are claimed in one go at most.
 const MOST: usize = 60;
 /// How many taps may bring nothing.
 const MISSES: usize = 3;
 /// How long the chests of one reward may take to open.
 const OPENS: Duration = Duration::from_secs(90);
+/// How long one may stand there before the game says to tap it.
+const STANDS: Duration = Duration::from_secs(15);
 
+/// How long the season's window may take to show which one it is.
+const SHOWS: Duration = Duration::from_secs(2);
 /// How long a list may move on after it was dragged.
 const RESTS: Duration = Duration::from_secs(4);
+/// Where to drag the row of cards in an event's window: below them, beside the offer on the left.
+const EVENT: (Place, Place) = (middle(-200.0, 480.0), middle(330.0, 480.0));
 /// How wide pictures are to see whether a list moved.
 const SMALL: usize = 160;
 
@@ -66,9 +75,16 @@ impl Screen {
     ) -> Result<Duration, Error> {
         self.home().await?;
         let frame = self.device.frame().await?;
-        let Some((x, y)) = rewards.news(&frame, &self.known.lettering) else {
+        let news = rewards.news(&frame, &self.known.lettering);
+        let unseen = |seen: Instant| seen.elapsed() > UNSEEN;
+        let looks = rewards == Rewards::Season && self.notes.season_seen.is_none_or(unseen);
+        let anyway = || rewards.opens(&frame).filter(|_| looks);
+        let Some((x, y)) = news.or_else(anyway) else {
             return Ok(EVERY_ROUND);
         };
+        if rewards == Rewards::Season {
+            self.notes.season_seen = Some(Instant::now());
+        }
         self.tap(x, y, 0.05, 0.05).await?;
         self.pause(1.0, 1.6).await;
         self.receive(sell).await?;
@@ -95,9 +111,13 @@ impl Screen {
     async fn claim_all(&mut self, rewards: Rewards, sell: bool) -> Result<usize, Error> {
         self.doing(Doing::Collecting);
         let mut claimed = Claimed::default();
+        // Before claiming, because what's claimed flies over the window.
+        let event =
+            |frame: &_, known: &Known| rewards.is_event(frame, &known.lettering).then_some(());
+        let is_event = rewards == Rewards::Season && self.until(SHOWS, event).await?.is_some();
         self.claim_in_view(rewards, sell, &mut claimed).await?;
         // The game often goes to the rewards by itself.
-        if claimed.count == 0 && !claimed.waits {
+        if claimed.count == 0 && !claimed.waits && !is_event {
             let tab = |frame: &_, lettering: &_| rewards.tab(frame, lettering);
             if !self.press_button(tab).await? {
                 debug!("Found neither a reward nor its tab");
@@ -113,7 +133,7 @@ impl Screen {
             if claimed.count >= MOST {
                 break;
             }
-            let (from, to) = more(rewards);
+            let (from, to) = if is_event { EVENT } else { more(rewards) };
             self.pull_places(from, to).await?;
             let view = self.at_rest().await?;
             // It doesn't move any further at the end.
@@ -195,7 +215,7 @@ impl Screen {
     async fn receive(&mut self, sell: bool) -> Result<bool, Error> {
         let start = Instant::now();
         let mut known = start;
-        while start.elapsed() < OPENS && known.elapsed() < PATIENCE {
+        while start.elapsed() < OPENS && known.elapsed() < STANDS {
             let look = self.look().await?;
             let lettering = &self.known.lettering;
             if let Some((x, y)) = ORE_FULL.button(&look.frame, lettering) {

@@ -38,6 +38,16 @@ fn finds_rewards_to_claim() {
     assert!(rows("profile/none").is_empty() && rows("profile/home").is_empty());
     assert_eq!(claims(Season, "profile/season-one"), [(31, 31)]);
     assert_eq!(claims(Season, "profile/season-two"), [(38, 31)]);
+    // An event's window, with offers for gems and money beside them.
+    assert_eq!(claims(Season, "profile/season-event"), [(23, 27), (40, 27)]);
+    for (file, event) in [
+        ("season-event", true),
+        ("season-one", false),
+        ("home", false),
+    ] {
+        let frame = read(&format!("profile/{file}"));
+        assert_eq!(Season.is_event(&frame, &lettering), event, "{file}");
+    }
     for none in ["season-start", "challenges", "home-season", "claims"] {
         assert!(
             claims(Season, &format!("profile/{none}")).is_empty(),

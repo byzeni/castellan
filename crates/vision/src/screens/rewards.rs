@@ -78,6 +78,16 @@ const JOURNEY: Places = Places {
         to: middle(500.0, 260.0),
     },
 };
+/// During some events the season's window has cards in a row instead, without tabs. What says so,
+/// what the free ones say that can be claimed, and where: over the card's own green. Offers for gems
+/// and money are beside them, but never say that.
+const EVENT: Text<'static> = text("Season Task Card", middle(-56.7, 539.3), 12.25);
+const EVENT_CLAIM: (&str, f64) = ("Claim!", 14.6);
+const EVENT_CLAIMS: Area = Area {
+    from: left(0.0, 385.0),
+    to: right(0.0, 410.0),
+};
+const EVENT_CARD: f64 = 53.0;
 /// Half a badge's size.
 const BADGE: f64 = 12.0;
 /// How well a text has to fit, from -1 to 1.
@@ -115,15 +125,43 @@ impl Rewards {
         }
     }
 
+    /// Where to tap at home to open the window, whether there's something or not.
+    pub fn opens(self, frame: &Frame) -> Option<(f64, f64)> {
+        match &self.places().news {
+            News::Badge { opens, .. } => Some(opens.on(frame)),
+            News::Panel { .. } => None,
+        }
+    }
+
     /// Where to tap the tab with the rewards, if the window is open.
     pub fn tab(self, frame: &Frame, lettering: &Lettering) -> Option<(f64, f64)> {
         let scene = Scene::new(frame, lettering);
         scene.find(&self.places().tab).map(|found| found.at)
     }
 
+    /// Whether it's an event's window, which shows them right away.
+    pub fn is_event(self, frame: &Frame, lettering: &Lettering) -> bool {
+        self == Self::Season && Scene::new(frame, lettering).shows(&EVENT)
+    }
+
     /// Where to tap to claim those in view.
     pub fn claims(self, frame: &Frame, lettering: &Lettering) -> Vec<(f64, f64)> {
         let scene = Scene::new(frame, lettering);
+        if self.is_event(frame, lettering) {
+            let (text, size) = EVENT_CLAIM;
+            let on_card = |at: &(f64, f64)| {
+                share(
+                    frame,
+                    scene.place(*at).plus(0.0, EVENT_CARD),
+                    6.0,
+                    is_button,
+                ) > 0.8
+            };
+            let found = scene.all(text, size, EVENT_CLAIMS, FIT).into_iter();
+            let mut out: Vec<_> = found.map(|found| found.at).filter(on_card).collect();
+            out.sort_by(|a, b| a.0.total_cmp(&b.0));
+            return out;
+        }
         let Places { claim, area, .. } = self.places();
         let (text, sizes) = claim;
         let mut out: Vec<(f64, f64)> = Vec::new();
