@@ -4,6 +4,7 @@ mod common;
 
 use coc_game::Frame;
 use coc_vision::Lettering;
+use coc_vision::pixels::resize;
 use coc_vision::screens::windows::{
     APPRENTICE, LAB_ASSISTANT, ORE_FULL, REQUEST, SPEED_UP, STORAGE_FULL, TREASURY, Window,
     request_says,
@@ -90,6 +91,8 @@ fn knows_whats_selected_and_its_buttons() {
         ("helpers", "Helper Hut", "Apprentice"),
         ("laboratory", "Laboratory", "Research"),
         ("blacksmith", "Blacksmith", "Equipment"),
+        // Its label is smaller than it would have to be.
+        ("hero-hall", "Hero Hall", "Hero Hall"),
     ];
     for (picture, frame) in pictures("menus") {
         for (own, name, button) in buildings {
@@ -99,10 +102,17 @@ fn knows_whats_selected_and_its_buttons() {
                 own,
                 "{name} on {picture}"
             );
-            if own {
+            if !own {
+                continue;
+            }
+            // Texts are sharper on larger screens, so their size has to be more exact.
+            for (w, h) in [(1280, 720), (1600, 900), (1920, 1080), (2560, 1440)] {
+                let pixels = resize::shrink(&frame, (frame.width, frame.height), (w, h));
+                let other = Frame::new(w, h, pixels);
+                assert!(menu::is_selected(&other, &lettering, name), "{name} {h}");
                 assert!(
-                    menu::button(&frame, &lettering, button).is_some(),
-                    "{button}"
+                    menu::button(&other, &lettering, button).is_some(),
+                    "{button} {h}"
                 );
             }
         }

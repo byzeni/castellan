@@ -8,6 +8,11 @@ use crate::pixels::plane::Plane;
 
 /// The screen is this many units high for the game, whatever its size.
 pub const UNITS: f64 = 640.0;
+
+/// The game draws the same text a bit larger or smaller, depending on the screen's resolution. So one
+/// that nearly fits is tried again in these sizes, if it fits this well.
+pub const DRIFT: [f64; 4] = [0.97, 0.985, 1.015, 1.03];
+pub const NEARLY: f32 = 0.45;
 /// Letters move the next one by whole pixels at this size, scaled to every other.
 const ATLAS: f64 = 34.0;
 /// Units an outline is wide, and how far it reaches down as a shadow.

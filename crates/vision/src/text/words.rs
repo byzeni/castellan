@@ -4,12 +4,14 @@
 use coc_game::{Frame, Layout};
 
 use crate::scene::{Area, BEYOND, Place, left, middle, right};
-use crate::text::lettering::{Lettering, Shape, UNITS, gray};
+use crate::text::lettering::{DRIFT, Lettering, NEARLY, Shape, UNITS, gray};
 
 /// How well a word has to fit, from -1 to 1.
 const FIT: f32 = 0.75;
 /// Letters darker than this are behind a window. In front they're nearly white.
 const LIT: f32 = 170.0;
+/// How far from where a word nearly fits it's looked for in other sizes, in units.
+const NEAR: f64 = 4.0;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Word {
@@ -261,6 +263,8 @@ struct Drawn {
     area: Area,
     /// Drawn around (0, 0).
     shape: Shape,
+    /// The same a bit smaller and larger.
+    others: [Shape; 4],
 }
 
 /// All words, drawn for one screen size.
@@ -280,11 +284,19 @@ impl Words {
                 area,
             } = look;
             sizes.iter().map(move |size| {
-                let size = size * pixel;
                 let long: f64 = text.chars().map(|c| lettering.advance(c)).sum();
-                let (x, y) = (-long * size / 2.0, size * 0.36);
-                let shape = lettering.draw(text, x, y, size, pixel);
-                Drawn { word, area, shape }
+                let draw = |drift: f64| {
+                    let size = size * drift * pixel;
+                    let (x, y) = (-long * size / 2.0, size * 0.36);
+                    lettering.draw(text, x, y, size, pixel)
+                };
+                let (shape, others) = (draw(1.0), DRIFT.map(draw));
+                Drawn {
+                    word,
+                    area,
+                    shape,
+                    others,
+                }
             })
         };
         let all = LOOKS.into_iter().flat_map(draw).collect();
@@ -299,13 +311,26 @@ impl Words {
         }
         let gray = gray(frame);
         let mut out: Vec<Seen> = Vec::new();
-        for Drawn { word, area, shape } in &self.all {
+        let near = (NEAR * frame.height as f64 / UNITS) as i64;
+        for drawn in &self.all {
+            let Drawn { word, area, .. } = drawn;
             let corner = |place: Place| {
                 let (x, y) = place.on(frame);
                 let x = x.clamp(0.0, frame.width as f64);
                 (x as i64, y as i64)
             };
-            let (fit, x, y) = shape.best(&gray, corner(area.from), corner(area.to));
+            let mut shape = &drawn.shape;
+            let (mut fit, mut x, mut y) = shape.best(&gray, corner(area.from), corner(area.to));
+            if (NEARLY..FIT).contains(&fit) {
+                let (from, to) = ((x - near, y - near), (x + near, y + near));
+                for other in &drawn.others {
+                    let found = other.best(&gray, from, to);
+                    if found.0 > fit {
+                        shape = other;
+                        (fit, x, y) = found;
+                    }
+                }
+            }
             if fit < FIT {
                 continue;
             }

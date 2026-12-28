@@ -1,9 +1,11 @@
 //! The list of upgrades on the right of the screen, the window that asks to
 //! confirm one, and the buttons over a new building.
 
+use std::ops::RangeInclusive;
+
 use coc_game::Frame;
 
-use crate::scene::{Area, Number, Place, Scene, Text, color, left, middle, right, share};
+use crate::scene::{Area, Number, Place, Scene, Text, color, left, middle, right, share, shrunk};
 use crate::screens::bubbles::Resource;
 use crate::screens::obstacles::{free_and_all, free_of_all};
 use crate::text::lettering::{Lettering, UNITS};
@@ -54,7 +56,7 @@ const MIDDLE: f64 = 150.0;
 /// ones are smaller.
 const WORN_COLUMN: f64 = 223.0;
 const WORN_NAME: (f64, f64) = (220.4, 16.2);
-const WORN_TEXT: [f64; 3] = [TEXT, 9.6, 9.1];
+const WORN_TEXT: RangeInclusive<f64> = 9.1..=TEXT;
 /// The first price if there are three, two or one: where it ends, its line and size.
 const ORE: [((f64, f64), f64); 3] = [
     ((30.0, 10.6), 8.6),
@@ -303,9 +305,8 @@ pub fn read_equipment(frame: &Frame, lettering: &Lettering, names: &[String]) ->
     let scene = Scene::new(frame, lettering);
     let offer = |(top, _): (f64, bool)| {
         let (start, line) = WORN_NAME;
-        let mut sizes = WORN_TEXT.iter();
-        let name =
-            sizes.find_map(|size| name(&scene, names, right(start, top + line), *size, FIT))?;
+        let name = shrunk(WORN_TEXT)
+            .find_map(|size| name(&scene, names, right(start, top + line), size, FIT))?;
         let price = |((end, line), size): &((f64, f64), f64)| {
             scene.number(&Number::ending(right(*end, top + line), *size))
         };

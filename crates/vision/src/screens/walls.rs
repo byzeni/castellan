@@ -6,7 +6,7 @@ use std::ops::RangeInclusive;
 use coc_game::Frame;
 
 use crate::pixels::patches::filled;
-use crate::scene::{Area, Number, Place, Scene, Text, left, middle, right, share};
+use crate::scene::{Area, Number, Place, Scene, Text, left, middle, right, share, shrunk};
 use crate::text::lettering::Lettering;
 
 /// The name of what's selected. It's lower if there are so few buttons that they fit into one
@@ -30,7 +30,6 @@ const PRICE_SIZE: f64 = 11.25;
 const LONG: RangeInclusive<f64> = 9.0..=11.25;
 const MILLIONS: RangeInclusive<f64> = 8.25..=9.5;
 const TEN_MILLIONS: RangeInclusive<f64> = 7.0..=8.0;
-const FINER: f64 = 0.25;
 /// Around a new wall, in parts of the distance between the two buttons it's placed with: how
 /// far below them it stands, half a tile, and an arrow's size. It's this many tiles away.
 const BELOW: f64 = 0.8;
@@ -141,14 +140,10 @@ pub fn costs(frame: &Frame, lettering: &Lettering, button: (f64, f64), price: u3
         7 => MILLIONS,
         _ => TEN_MILLIONS,
     };
-    let steps = ((sizes.end() - sizes.start()) / FINER) as u32;
-    let sizes = (0..=steps).map(|step| sizes.start() + FINER * f64::from(step));
     let (across, down) = BESIDE;
     let ends = down.map(|y| across.map(|x| end.plus(x, y)));
     let read = |size: f64, end: &Place| scene.number(&Number::ending(*end, size)) == Some(price);
-    sizes
-        .into_iter()
-        .any(|size| ends.iter().flatten().any(|end| read(size, end)))
+    shrunk(sizes).any(|size| ends.iter().flatten().any(|end| read(size, end)))
 }
 
 /// Whether a text is a number up to four digits, and not one that looks alike. They have no

@@ -7,11 +7,13 @@
 //! a screen with a notch the sides are further in, see `Layout`.
 //! `examples/measure` tells the numbers for a text.
 
+use std::ops::RangeInclusive;
+
 use coc_game::{Frame, Layout};
 
 use crate::pixels::patches::filled;
 use crate::pixels::plane::Plane;
-use crate::text::lettering::{Lettering, Shape, UNITS, gray};
+use crate::text::lettering::{DRIFT, Lettering, NEARLY, Shape, UNITS, gray};
 use crate::text::numbers::Field;
 
 /// How well a text has to fit, from -1 to 1.
@@ -22,6 +24,22 @@ const OFF: f64 = 3.0;
 const LIT: f32 = 170.0;
 /// From the line letters stand on up to their middle, in parts of their size.
 const RISE: f64 = 0.36;
+/// A text doesn't fit any more if its size is off by more than about half of this.
+const FINER: f64 = 0.25;
+
+/// How far from where a text nearly fits it's looked for in other sizes, in units.
+const NEAR: f64 = 4.0;
+
+fn best(found: impl Iterator<Item = Found>) -> Option<Found> {
+    found.max_by(|a, b| a.fit.total_cmp(&b.fit))
+}
+
+/// The sizes to try for a text the game shrinks until it fits, from the largest on.
+pub fn shrunk(sizes: RangeInclusive<f64>) -> impl Iterator<Item = f64> + Clone {
+    let (least, most) = sizes.into_inner();
+    let steps = ((most - least) / FINER) as u32;
+    (0..=steps).map(move |step| most - FINER * f64::from(step))
+}
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 enum Edge {
@@ -303,7 +321,17 @@ impl<'a> Scene<'a> {
     /// Where a text is, if it's in its place.
     pub fn find(&self, text: &Text<'_>) -> Option<Found> {
         let found = self.look(text);
-        (found.fit > text.fit).then_some(found)
+        let fits = |found: &Found| found.fit > text.fit;
+        if fits(&found) || found.fit < NEARLY {
+            return Some(found).filter(fits);
+        }
+        let sized = DRIFT.map(|drift| {
+            self.look(&Text {
+                size: text.size * drift,
+                ..*text
+            })
+        });
+        best(sized.into_iter()).filter(fits)
     }
 
     pub fn shows(&self, text: &Text<'_>) -> bool {
@@ -348,10 +376,35 @@ impl<'a> Scene<'a> {
 
     /// Where in an area a text fits best.
     pub fn search(&self, text: &str, size: f64, area: Area, fit: f32) -> Option<Found> {
+        let fits = |found: &Found| found.fit > fit;
+        let found = self.search_exactly(text, size, area);
+        if fits(&found) || found.fit < NEARLY {
+            return Some(found).filter(fits);
+        }
+        // Only around there, which is a lot faster.
+        let near = self.place(found.at).plus(0.0, RISE * size);
+        let area = Area::new(near.plus(-NEAR, -NEAR), near.plus(NEAR, NEAR));
+        let sized = DRIFT.map(|drift| self.search_exactly(text, size * drift, area));
+        best(sized.into_iter()).filter(fits)
+    }
+
+    fn search_exactly(&self, text: &str, size: f64, area: Area) -> Found {
         let (shape, half, (from, to)) = self.drawn(text, size, area);
-        let (best, u, v) = shape.best(&self.gray, from, to);
+        let (fit, u, v) = shape.best(&self.gray, from, to);
         let at = (u as f64 + half, v as f64 - RISE * size * self.unit);
-        (best > fit).then_some(Found { at, fit: best })
+        Found { at, fit }
+    }
+
+    /// The same for a text the game shrinks until it fits, so any size in between is possible.
+    pub fn search_sizes(
+        &self,
+        text: &str,
+        sizes: RangeInclusive<f64>,
+        area: Area,
+        fit: f32,
+    ) -> Option<Found> {
+        let found = shrunk(sizes).map(|size| self.search_exactly(text, size, area));
+        best(found).filter(|found| found.fit > fit)
     }
 
     /// A text to move around in an area, half its width, and the corners it's moved between.

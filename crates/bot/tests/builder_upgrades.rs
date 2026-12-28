@@ -36,10 +36,11 @@ fn reads_the_builder_bases_upgrades() {
 
     let (free, buildings) = offers("list", List::BuilderBuildings);
     assert_eq!(free, Some(2));
-    // B.O.T.O's Shack isn't read, but it costs gems anyway.
+    // What costs gems is read, but never wanted.
     let wanted = [
         row("Battle Copter", 2_900_000, Resource::Elixir),
         row("Lava Launcher", 4_600_000, Resource::Gold),
+        row("B.O.T.O’s Shack", 1_000, Resource::Gems),
         row("Healing Hut", 2_500_000, Resource::Elixir),
         row("Gem Mine", 1_000_000, Resource::Elixir),
         row("Double Cannon", 4_200_000, Resource::Gold),

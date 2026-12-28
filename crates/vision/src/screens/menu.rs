@@ -1,5 +1,7 @@
 //! What's below the village once a building is selected: its name and its buttons.
 
+use std::ops::RangeInclusive;
+
 use coc_game::Frame;
 
 use crate::scene::{Area, Scene, Text, left, middle, right};
@@ -7,9 +9,10 @@ use crate::text::lettering::Lettering;
 
 /// The name of what's selected.
 const NAME: Text<'static> = Text::at("", middle(0.0, 434.7), 22.0);
-/// Where buttons can say something, and in which sizes. Long words are smaller.
+/// Where buttons can say something, and in which sizes: the game shrinks long words until they
+/// fit.
 const BUTTONS: Area = Area::new(left(0.0, 529.0), right(0.0, 543.0));
-const SIZES: [f64; 6] = [14.1, 13.2, 12.4, 11.6, 10.8, 10.0];
+const SIZES: RangeInclusive<f64> = 10.0..=14.25;
 /// What's over a helper who has worked today, in the font of signs.
 const ASLEEP: (&str, f64) = ("Available in:", 16.0);
 const ASLEEP_AT: Area = Area::new(left(0.0, 461.0), right(0.0, 467.0));
@@ -30,9 +33,7 @@ pub fn is_selected(frame: &Frame, lettering: &Lettering, name: &str) -> bool {
 /// Where to tap a button of the building that's selected, by what it says.
 pub fn button(frame: &Frame, lettering: &Lettering, text: &str) -> Option<(f64, f64)> {
     let scene = Scene::new(frame, lettering);
-    let sizes = SIZES.into_iter();
-    let found = sizes.filter_map(|size| scene.search(text, size, BUTTONS, FIT));
-    let best = found.max_by(|a, b| a.fit.total_cmp(&b.fit))?;
+    let best = scene.search_sizes(text, SIZES, BUTTONS, FIT)?;
     Some((best.at.0, MIDDLE * scene.unit))
 }
 

@@ -54,3 +54,18 @@ fn finds_the_buttons_and_nothing_else() {
     );
     assert!(wrong.is_empty(), "{wrong:#?}");
 }
+
+/// The game doesn't draw words in quite the same size at every resolution.
+#[test]
+fn finds_them_at_another_resolution() {
+    let root = common::root();
+    let file = root.join("data/screens/sizes/army-1600x900.png");
+    let font = std::fs::read(root.join("data/assets/font/Supercell-Magic.ttf"));
+    let (Ok(font), true) = (font, file.exists()) else {
+        return;
+    };
+    let frame = common::read(&file);
+    let words = Words::new(&Lettering::new(font).unwrap(), frame.height);
+    let found: Vec<_> = words.find(&frame).iter().map(|seen| seen.word).collect();
+    assert!(found.contains(&coc_vision::Word::Attack), "{found:?}");
+}
