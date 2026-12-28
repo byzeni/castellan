@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.6.2](https://github.com/byzeni/castellan/compare/v0.6.1...v0.6.2) (2026-12-28)
+
+
+### Bug Fixes
+
+* accounts are found at every screen density, and shown by their village's name ([4b3bc31](https://github.com/byzeni/castellan/commit/4b3bc31b3eeec78904eb210891bcd9adbc129b62))
+* saved armies load when there are troops in the Clan Castle ([f457411](https://github.com/byzeni/castellan/commit/f457411bcd80c0b7bd795e072958844bade0441d))
+* texts are recognized at every resolution ([675a443](https://github.com/byzeni/castellan/commit/675a443f8f58775c2e3ec81882167765ee658804))
+* the bot sets the defense for ranked battles when the game wants one ([f791f70](https://github.com/byzeni/castellan/commit/f791f705e30f0bfc66ac1d82552cb315f5006633))
+* the season's free rewards are claimed during events, too ([adf5570](https://github.com/byzeni/castellan/commit/adf55702b090e79e038afdead25a8e8f429b8731))
+
 ## [0.6.1](https://github.com/byzeni/castellan/compare/v0.6.0...v0.6.1) (2026-12-27)
 
 
