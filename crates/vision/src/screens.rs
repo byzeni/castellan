@@ -12,6 +12,7 @@ pub mod cards;
 pub mod cart;
 pub mod clan_games;
 pub mod daily;
+pub mod defenses;
 pub mod donations;
 pub mod menu;
 pub mod name;

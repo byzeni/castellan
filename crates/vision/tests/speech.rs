@@ -33,6 +33,8 @@ fn only_an_introduction_wants_an_answer() {
         ("19-daily-reward", (23, 20)),
         ("22-settings-villager", (36, 26)),
         ("claim-rewards", (23, 22)),
+        ("defenses", (29, 25)),
+        ("layouts", (29, 25)),
     ];
     assert_eq!(found, expected.map(|(name, at)| (name.to_string(), at)));
 }

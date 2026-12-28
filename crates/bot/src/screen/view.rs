@@ -1,7 +1,7 @@
 //! Which screen the game shows, told from the words on it.
 
 use coc_game::Frame;
-use coc_vision::screens::{builder, speech};
+use coc_vision::screens::{builder, defenses, speech};
 use coc_vision::{Seen, Word};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -17,6 +17,8 @@ pub enum View {
     Notice,
     /// Multiplayer, with Find a Match.
     BattleMenu,
+    /// The same, but the game wants the defense for ranked battles first.
+    Defenses,
     /// The army, with Attack.
     Army,
     /// A base that can be attacked or skipped.
@@ -58,6 +60,8 @@ impl View {
         match Self::of(words) {
             Self::Home if builder::shown(frame) => Self::BuilderHome,
             Self::Unknown if words.iter().any(okay) => Self::Notice,
+            Self::BattleMenu if defenses::block(frame) => Self::Defenses,
+            Self::Unknown if defenses::block(frame) => Self::Defenses,
             Self::Unknown if speech::answer(frame).is_some() => Self::Introduction,
             view => view,
         }
@@ -99,10 +103,10 @@ impl View {
             (Word::Close, Self::Popup),
         ];
         if let Some((_, view)) = telling.into_iter().find(|(word, _)| lit(*word)) {
-            // Others say Claim, too, but can be closed. Those the bot knows are claimed where
-            // it opens them.
+            // Others say Claim or Continue, too, but can be closed. Those the bot knows are used
+            // where it opens them.
             return match view {
-                Self::StarBonus if lit(Word::Close) => Self::Popup,
+                Self::StarBonus | Self::Reward if lit(Word::Close) => Self::Popup,
                 view => view,
             };
         }

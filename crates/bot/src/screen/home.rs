@@ -66,6 +66,10 @@ impl Screen {
                 self.pause(1.0, 1.6).await;
                 Ok(())
             }
+            View::Defenses => {
+                self.set_defenses().await?;
+                Ok(())
+            }
             View::Reward => self.go(look, Word::Continue).await,
             View::Notice => self.go(look, Word::Okay).await,
             View::Cart => {

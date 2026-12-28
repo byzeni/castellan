@@ -3,6 +3,7 @@
 use std::time::{Duration, Instant};
 
 use coc_device::Error;
+use coc_vision::screens::defenses;
 use coc_vision::screens::ranked::{self, Ranked};
 use coc_vision::screens::windows::{CONFIRM_ATTACK, JOIN_TOURNAMENT};
 use coc_vision::{Loot, Word};
@@ -52,7 +53,15 @@ impl Player {
         }
         screen.go(&look, Word::Battle).await?;
         let state = |frame: &_, known: &Known| ranked::state(frame, &known.lettering);
-        let wait = match screen.until_still(OPENS, state).await? {
+        let mut found = screen.until_still(OPENS, state).await?;
+        // Nobody can sign up without a defense.
+        if found.is_none()
+            && defenses::are_missing(&screen.device.frame().await?)
+            && screen.set_defenses().await?
+        {
+            found = screen.until_still(OPENS, state).await?;
+        }
+        let wait = match found {
             Some(Ranked::Open((x, y))) => {
                 screen.tap(x, y, 0.06, 0.02).await?;
                 if screen.use_opened(&JOIN_TOURNAMENT).await? {

@@ -4,6 +4,7 @@
 mod accounts;
 mod army;
 pub mod building;
+mod defenses;
 pub mod home;
 pub mod recovery;
 mod updating;
