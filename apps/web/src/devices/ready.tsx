@@ -14,6 +14,8 @@ import { upload } from "./upload";
 
 /** How often to look whether the game is there, in ms. */
 const AGAIN = 3000;
+/** After how many failed tries it says so. Right after a start some are normal. */
+const TRIES = 5;
 /** Its page at a site that keeps the makers' own files. */
 const MIRROR = "https://www.apkmirror.com/apk/supercell/clash-of-clans/";
 
@@ -46,7 +48,11 @@ export function Ready({
     enabled: !!serial,
     retry: false,
     refetchInterval: ({ state }) => (state.data?.version ? false : AGAIN),
+    // The failed tries are counted anew after a restart.
+    gcTime: 0,
   });
+  // adb can be connected to an emulator that refuses everything, like BlueStacks with adb off.
+  const silent = !!serial && !game.data && game.errorUpdateCount >= TRIES;
   const version = game.data?.version;
   const checked = useQuery({
     queryKey: ["ready", serial],
@@ -63,11 +69,11 @@ export function Ready({
     <div>
       <ul>
         <Line
-          state={error ? "wrong" : serial ? "fine" : "now"}
-          name={serial ? "Connected" : "Starting and connecting"}
-          about={!serial && !error && "This can take some minutes"}
+          state={error || silent ? "wrong" : serial ? "fine" : "now"}
+          name={silent ? "Doesn't answer" : serial ? "Connected" : "Starting and connecting"}
+          about={silent ? "Is ADB on?" : !serial && !error && "This can take some minutes"}
         >
-          {!!error && (
+          {(!!error || silent) && (
             <>
               <Problem error={error} />
               <Button variant="primary" onClick={onRetry}>
@@ -77,7 +83,7 @@ export function Ready({
           )}
         </Line>
         <Line
-          state={version ? "fine" : game.data ? "wrong" : serial ? "now" : "later"}
+          state={version ? "fine" : game.data ? "wrong" : serial && !silent ? "now" : "later"}
           name={
             version
               ? `Clash of Clans ${version}`

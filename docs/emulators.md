@@ -52,6 +52,7 @@ What to know about them:
 - BlueStacks lets adb write to its own virtual touchscreen, so touches need no root there.
 - BlueStacks has no command to stop an instance. Its window is closed, and its process ended if that takes longer than a minute.
 - adb says it connected even if it didn't, and keeps devices that are gone as `offline`.
+- BlueStacks with adb off can still be connected to, but then refuses commands with `closed`.
 
 Not known yet: whether BlueStacks asks before closing, what MEmu and Nox print for instances that are off in every version, and a command for Nox's screen size.
 
