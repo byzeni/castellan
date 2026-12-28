@@ -32,6 +32,10 @@ To update, run `docker compose pull && docker compose up -d`.
 
 Docker can't start emulators on the computer it runs on. For Android in another container or on another machine there are [your own commands](emulators.md#your-own-commands).
 
+### Behind a proxy with its own login
+
+If Authelia or something like it already does the login, replace `CASTELLAN_PASSWORD` in `compose.yaml` with `CASTELLAN_AUTH: none`. Take out `ports` and put Castellan into the proxy's network, because whoever reaches it directly is in without a login. The proxy has to pass on the `Host` header.
+
 ## From source
 
 ```sh
@@ -49,6 +53,7 @@ target/release/castellan-server
 | --- | --- |
 | `CASTELLAN_BIND` | Where it listens, `127.0.0.1:7450` by default. With `0.0.0.0:7450` others can reach it |
 | `CASTELLAN_PASSWORD` | To log in. Has to be set if others can reach it |
+| `CASTELLAN_AUTH` | `none` for no login at all, [behind a proxy](#behind-a-proxy-with-its-own-login) that does it |
 | `CASTELLAN_DATA` | Downloaded files, `data` by default |
 | `CASTELLAN_SETTINGS` | Accounts, their settings, scripts, past attacks and which devices play, `app` in `CASTELLAN_DATA` by default |
 | `CASTELLAN_UPDATES` | `off` never asks GitHub whether there's a newer version |

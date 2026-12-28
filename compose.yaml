@@ -9,6 +9,9 @@ services:
     environment:
       # Everyone who reaches the port needs it.
       CASTELLAN_PASSWORD: ${CASTELLAN_PASSWORD:?set a password, like CASTELLAN_PASSWORD=secret docker compose up -d}
+      # Behind a proxy that does the login, like Authelia, instead of the password.
+      # Then take out `ports`, so nobody gets around the proxy.
+      # CASTELLAN_AUTH: none
       TZ: ${TZ:-Etc/UTC}
     # Emulators on this computer are at host.docker.internal:5555.
     extra_hosts:

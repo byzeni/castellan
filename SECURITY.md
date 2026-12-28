@@ -6,7 +6,7 @@ Report a vulnerability through **Security, Report a vulnerability** on GitHub, n
 
 ## What to know
 
-- Whoever can log in controls the connected devices. Without a password the server only answers its own computer. With `CASTELLAN_BIND` open to others, a password has to be set.
+- Whoever can log in controls the connected devices. Without a password the server only answers its own computer. With `CASTELLAN_BIND` open to others, a password has to be set. `CASTELLAN_AUTH=none` switches the login off for a proxy that does it, then only the proxy may reach the server.
 - It connects to the game's servers and Hugging Face for its files, to GitHub once a day to look for a newer version, and to where you send alerts. Nothing else.
 - It speaks plain HTTP. Use a VPN or a proxy with HTTPS outside your own network.
 - Attack scripts run without files or network, and with a limit for memory and time. Still, read scripts of others before you use them.

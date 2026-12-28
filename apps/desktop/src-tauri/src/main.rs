@@ -9,7 +9,7 @@ mod update;
 use std::error::Error;
 
 use coc_device::Server as Adb;
-use coc_server::{Config, folders};
+use coc_server::{Config, Login, folders};
 use tauri::webview::NewWindowResponse;
 use tauri::window::Color;
 use tauri::{App, Manager, Url, WebviewUrl, WebviewWindowBuilder};
@@ -34,7 +34,7 @@ fn open(app: &mut App) -> Result<(), Box<dyn Error>> {
         adb: Adb::new(coc_device::program()),
         folders: folders(&data, &own),
         own,
-        password: None,
+        login: Login::Here,
         fetch: update::fetch(app.handle()),
     };
     // Bound before the window opens, so it can't show something else.

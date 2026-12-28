@@ -1,6 +1,6 @@
-//! Who may use the API: someone who's logged in, or this computer if there's no
-//! login. Either way, other websites open in the same browser may not. They
-//! could otherwise start the bot or change its config.
+//! Who may use the API: someone who's logged in, here or at a proxy in front, or
+//! this computer if there's no login. Either way, other websites open in the same
+//! browser may not. They could otherwise start the bot or change its config.
 
 use std::sync::Arc;
 
@@ -13,7 +13,7 @@ use crate::App;
 
 pub async fn check(State(app): State<Arc<App>>, request: Request, next: Next) -> Response {
     let (headers, path) = (request.headers(), request.uri().path());
-    if !own_page(headers, app.auth.needed()) {
+    if !own_page(headers, app.auth.only_here()) {
         return StatusCode::FORBIDDEN.into_response();
     }
     // The page itself is public, and so is logging in.
@@ -26,12 +26,12 @@ pub async fn check(State(app): State<Arc<App>>, request: Request, next: Next) ->
 }
 
 /// A page that asks has to be from the same address, or from the development
-/// server, which is on this computer, too. Without a login, that address has to
-/// be this computer's, because a website can point its own name here.
-fn own_page(headers: &HeaderMap, login: bool) -> bool {
+/// server, which is on this computer, too. If only this computer gets in, that
+/// address has to be this computer's, because a website can point its own name here.
+fn own_page(headers: &HeaderMap, only_here: bool) -> bool {
     let text = |name| headers.get(name).map(|v| v.to_str().unwrap_or("?"));
     let name = text(header::HOST);
-    let host = name.is_some_and(|name| login || local(name));
+    let host = name.is_some_and(|name| !only_here || local(name));
     let origin = text(header::ORIGIN).is_none_or(|origin| {
         let from = origin.split_once("://").map(|(_, from)| from);
         from.is_some_and(|from| Some(from) == name || local(from) && name.is_some_and(local))
@@ -61,7 +61,7 @@ mod tests {
             let name = axum::http::HeaderName::from_static(name);
             (name, value.parse().unwrap())
         });
-        own_page(&headers.collect(), login)
+        own_page(&headers.collect(), !login)
     }
 
     #[test]

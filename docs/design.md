@@ -207,7 +207,7 @@ Nothing on a page moves when a status changes: a status always has its line, and
 - **Plain HTTP** for everything someone does, and one stream of events for everything that changes. Only visible pages listen to it.
 - **One WebSocket, only for the live video**, because touches go up on it. The video is off until someone asks for it. It's Android's own recorder, and the server only wraps it as MP4.
 - **The picture can be touched at any time**, also while the bot plays. Whoever wants the bot out of the way stops it, and Start goes on from whatever the screen shows.
-- Without a password the server only answers this computer. With one there's a login, and either way only the server's own page may use the API.
+- Without a password the server only answers this computer. With one there's a login. `CASTELLAN_AUTH=none` leaves it to a proxy in front. In every case only the server's own page may use the API.
 
 | What | Stored as |
 | --- | --- |

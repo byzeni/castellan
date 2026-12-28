@@ -38,6 +38,7 @@ use tokio::sync::broadcast;
 
 use crate::alerts::Alerts;
 use crate::auth::Auth;
+pub use crate::auth::Login;
 use crate::content::Library;
 use crate::fleet::Fleet;
 use crate::history::History;
@@ -67,7 +68,7 @@ pub struct Config {
     pub folders: Folders,
     /// Where the server saves.
     pub own: PathBuf,
-    pub password: Option<String>,
+    pub login: Login,
     /// Gets a newer version, if whoever runs the server can install it.
     pub fetch: Option<Fetch>,
 }
@@ -93,7 +94,7 @@ pub fn router(config: Config) -> Result<Router, Error> {
     let app = Arc::new(App {
         updates: updates.clone(),
         problems,
-        auth: Auth::new(store.key()?, config.password),
+        auth: Auth::new(store.key()?, config.login),
         library: library.clone(),
         fleet: Arc::new(Fleet::new(
             config.adb,
