@@ -1,5 +1,5 @@
-// How an account is shown: the name the user gave it, or the part of its picture with the name,
-// which can't be read as text.
+// How an account is shown: the name the user gave it, or the part of its picture with the
+// village's name, which can't be read as text.
 
 import { useQuery } from "@tanstack/react-query";
 import { useNames } from "../device";
@@ -44,7 +44,7 @@ export function useAccountLabel(): (id: string) => string {
   };
 }
 
-/** An account's name as the game shows it, as large as the text around it. It's black on white, of
+/** A village's name as the game's list of accounts shows it, as large as the text around it. It's black on white, of
  * which only the letters are left. */
 export function AccountPicture({ id }: { id: string }) {
   const label = useAccountLabel()(id);

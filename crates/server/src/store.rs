@@ -561,7 +561,7 @@ impl Store {
             let own = picture(account);
             let same = |other: &&(&String, Frame)| {
                 let own = own.as_ref();
-                own.is_some_and(|own| coc_vision::screens::accounts::similar(own, &other.1))
+                own.is_some_and(|own| coc_vision::screens::accounts::same(own, &other.1))
             };
             account.twin = others.iter().find(same).map(|(id, _)| (*id).clone());
         }

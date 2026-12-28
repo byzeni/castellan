@@ -1272,7 +1272,7 @@ async fn login(
     Ok((StatusCode::NO_CONTENT, [(header::SET_COOKIE, cookie)]).into_response())
 }
 
-/// An account's name as the game's list shows it.
+/// A village's name as the game's list of accounts shows it.
 async fn picture(Shared(app): Shared<Arc<App>>, Path(id): Path<String>) -> Response {
     let settings = app.store.settings();
     let known = settings.accounts().any(|account| account.id == id);

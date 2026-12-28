@@ -45,7 +45,7 @@ fn finds_accounts_by_their_pictures() {
         assert_eq!(there.len(), 3, "{size:?}");
         for (i, card) in there.iter().enumerate() {
             for (j, own) in before[0].iter().enumerate() {
-                let similar = accounts::similar(&own.picture, &card.picture);
+                let similar = accounts::same(&own.picture, &card.picture);
                 assert_eq!(similar, i == j, "{size:?} {i} {j}");
             }
         }
@@ -56,6 +56,45 @@ fn finds_accounts_by_their_pictures() {
         "supercell-id/12-login-email.png",
     ] {
         assert!(read(other).is_empty(), "{other}");
+    }
+}
+
+/// The game sizes the list by the screen's density, and shows it at the side on large ones.
+#[test]
+fn finds_them_with_every_density() {
+    let screens = common::root().join("data/screens/accounts");
+    if !screens.join("density").exists() {
+        return;
+    }
+    let read = |file: &str| accounts::read(&common::read(&screens.join(file)));
+    let usual = read("list.png");
+    let names: Vec<_> = usual.iter().map(|c| accounts::name(&c.picture)).collect();
+    for (file, who) in [
+        ("density/1280x720-160.png", &[0, 1, 2][..]),
+        ("density/1280x720-230.png", &[2]),
+        ("density/1280x720-320.png", &[0, 1, 2]),
+        ("density/1600x900-230.png", &[0, 1, 2]),
+        ("density/1920x1080-280.png", &[0, 1, 2]),
+    ] {
+        let cards = read(file);
+        assert_eq!(cards.len(), who.len(), "{file}");
+        for (card, who) in cards.iter().zip(who) {
+            for (i, own) in usual.iter().enumerate() {
+                let differs = accounts::differ(&own.picture, &card.picture);
+                println!("{file} {who} {i} {differs:.3}");
+                // With some room to what still counts as the same, 0.2.
+                assert!(if i == *who {
+                    differs < 0.17
+                } else {
+                    differs > 0.3
+                });
+            }
+            // Only the village's name is cut out, so it's about as long for its height.
+            let shape = |name: &Frame| name.width as f64 / name.height as f64;
+            let (name, own) = (accounts::name(&card.picture), &names[*who]);
+            let off = shape(&name) / shape(own);
+            assert!((0.75..1.25).contains(&off), "{file} {who} {off}");
+        }
     }
 }
 
