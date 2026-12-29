@@ -52,7 +52,7 @@ export function AccountPicture({ id }: { id: string }) {
     <img
       src={`/api/accounts/${encodeURIComponent(id)}/picture`}
       alt={label}
-      className="my-[0.2em] -ml-[0.1em] h-[1.08em] w-auto max-w-full min-w-0 object-cover object-left mix-blend-multiply dark:mix-blend-screen dark:invert"
+      className="my-[0.08em] -ml-[0.1em] h-[1.32em] w-auto max-w-full min-w-0 object-cover object-left mix-blend-multiply dark:mix-blend-screen dark:invert"
     />
   );
 }

@@ -23,7 +23,7 @@ import { Switch } from "../ui/controls";
 import { Failed, Problem } from "../ui/problem";
 import { Waiting } from "../ui/waiting";
 import { Twin } from "./twin";
-import { accountStatus, lootToday } from "./status";
+import { accountStatus, attacksToday, lootToday } from "./status";
 
 const route = getRouteApi("/accounts");
 
@@ -141,7 +141,9 @@ function AccountRow({ account, device }: { account: Account; device: Device }) {
   const { data: days = [] } = useQuery(daysOptions());
   const loot = lootToday(days, account.id);
   const shared = settings?.configs.find(({ id }) => id === account.config)?.name;
-  const about = [accountStatus(account, device), shared].filter(Boolean).join(", ");
+  // Never empty: while the bot rests there's no status, and the name would be left alone.
+  const status = accountStatus(account, device) ?? attacksToday(days, account.id);
+  const about = [status, shared].filter(Boolean).join(", ");
   const name = account.name ?? (account.open ? "Current village" : null);
   return (
     <li className="grid grid-cols-[minmax(0,1fr)] gap-2 border-t border-line px-3 py-2.5">
@@ -150,7 +152,6 @@ function AccountRow({ account, device }: { account: Account; device: Device }) {
           <p className="flex min-w-0 items-center font-semibold">
             {name ? <span className="truncate">{name}</span> : <AccountPicture id={account.id} />}
           </p>
-          {/* One line, also without a status. */}
           <p className="h-5 truncate text-muted">{about}</p>
           <div className="grid grid-cols-[3.25rem_5rem_5rem] text-muted *:first:col-start-2 sm:hidden">
             <Crews account={account.id} />

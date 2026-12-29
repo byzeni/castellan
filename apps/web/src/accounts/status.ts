@@ -13,12 +13,21 @@ export function accountStatus({ id, on }: Account, device: Device): string | nul
   return state === "playing" ? "Waiting for its turn" : null;
 }
 
-/** What an account won today, on all devices. */
-export function lootToday(days: Day[], id: string): Loot {
+/** What an account did at home today, on all devices. */
+const daysToday = (days: Day[], id: string) => {
   const today = new Date().toLocaleDateString("sv-SE");
-  const those = days.filter(
-    ({ account, date, attacks }) => account === id && date === today && attacks,
-  );
+  return days.filter(({ account, date, attacks }) => account === id && date === today && attacks);
+};
+
+/** How often it attacked today, in words. */
+export function attacksToday(days: Day[], id: string): string {
+  const count = daysToday(days, id).reduce((all, { attacks }) => all + attacks, 0);
+  return `${count || "No"} ${count === 1 ? "attack" : "attacks"} today`;
+}
+
+/** What an account won today. */
+export function lootToday(days: Day[], id: string): Loot {
+  const those = daysToday(days, id);
   const total = (of: keyof Loot) => those.reduce((all, { gained }) => all + (gained[of] ?? 0), 0);
   return {
     gold: total("gold"),
