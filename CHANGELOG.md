@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.7.1](https://github.com/byzeni/castellan/compare/v0.7.0...v0.7.1) (2026-12-29)
+
+
+### Bug Fixes
+
+* setup says when a device doesn't answer, like BlueStacks with ADB off ([#12](https://github.com/byzeni/castellan/issues/12)) ([bc94dfc](https://github.com/byzeni/castellan/commit/bc94dfcf82c80944268dad915dcf25e8762def0b))
+
 ## [0.7.0](https://github.com/byzeni/castellan/compare/v0.6.2...v0.7.0) (2026-12-29)
 
 
