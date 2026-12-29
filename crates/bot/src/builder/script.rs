@@ -53,6 +53,8 @@ struct Slot {
     usable: bool,
     spent: bool,
     charges: usize,
+    /// How many units it has, before any of them is placed.
+    count: u32,
     /// Once it's placed.
     camp: Option<Camp>,
     /// How many looks in a row it could be placed although it is.
@@ -256,8 +258,8 @@ impl Screen {
             let middle = fight.slots[card].at;
             let (x, y) = fight.slots[card].tap;
             self.tap(x, y, 0.06, 0.06).await?;
-            self.pause(0.15, 0.35).await;
-            let count = self.left_on(middle).await?;
+            self.pause(0.1, 0.22).await;
+            let count = fight.slots[card].count;
             let (x, y) = fight.ground.on_screen(at);
             self.tap(x, y, 0.012, 0.012).await?;
             if let Some(recording) = &mut fight.recording {
@@ -270,8 +272,8 @@ impl Screen {
                 placed: Instant::now(),
                 used: None,
             };
-            for _ in 0..4 {
-                self.pause(0.15, 0.25).await;
+            for _ in 0..5 {
+                self.pause(0.05, 0.1).await;
                 // Once one of them landed, the others can, too.
                 if count > 1 && self.left_on(middle).await? < count {
                     self.place_rest(middle, (x, y)).await?;
@@ -311,14 +313,20 @@ impl Screen {
 
     /// Looks what the cards and the damage say, and whether it's over.
     async fn watch_cards(&mut self, fight: &mut Fight<'_>) -> Result<(), Error> {
-        let look = self.look().await?;
-        fight.looked = Instant::now();
-        if !matches!(look.view, View::Battle | View::Scout | View::Unknown) {
-            fight.over = true;
-            return Ok(());
+        let goes_on = |view| matches!(view, View::Battle | View::Scout | View::Unknown);
+        let mut frame = self.device.frame().await?;
+        // The end shows in one picture, but only a closer look is sure.
+        if !goes_on(self.view(&frame)) {
+            let look = self.look().await?;
+            if !goes_on(look.view) {
+                fight.over = true;
+                return Ok(());
+            }
+            frame = look.frame;
         }
+        fight.looked = Instant::now();
         let near = SAME * self.height();
-        let cards = builder::cards(&look.frame);
+        let cards = builder::cards(&frame);
         fight.empty = if cards.is_empty() { fight.empty + 1 } else { 0 };
         fight.over |= fight.empty > EMPTY;
         // All of them are there from the start.
@@ -335,6 +343,7 @@ impl Screen {
                     usable: card.usable,
                     spent: card.spent,
                     charges: card.charges,
+                    count: builder::left_on(&frame, &self.known.lettering, card.at.0),
                     camp: None,
                     again: 0,
                 });
@@ -357,7 +366,7 @@ impl Screen {
             slot.spent = card.spent;
             slot.charges = if resting { 0 } else { card.charges };
             if slot.unit.is_none() && !slot.hero {
-                let name = self.known.units.builder_name(&look.frame, slot.at);
+                let name = self.known.units.builder_name(&frame, slot.at);
                 slot.unit = name.map(String::from);
             }
         }
@@ -365,7 +374,7 @@ impl Screen {
         if let Some(first) = fight.slots.first_mut().filter(|_| start) {
             first.hero |= first.state == State::Gone && first.unit.is_none();
         }
-        let damage = builder::damage(&look.frame, &self.known.lettering);
+        let damage = builder::damage(&frame, &self.known.lettering);
         fight.damage = damage.unwrap_or(0).max(fight.damage);
         let left = fight.slots.iter().any(|slot| slot.state != State::Gone);
         // Cards with several troops are gray as soon as those are placed, and they fight on. It
@@ -374,7 +383,7 @@ impl Screen {
         let placed = fight.slots.iter().filter_map(|slot| slot.camp);
         let calm = placed.map(|camp| camp.placed.elapsed()).min() > Some(FOUND);
         fight.over |= !left && !fights && calm;
-        self.find_units(fight, &look.frame);
+        self.find_units(fight, &frame);
         Ok(())
     }
 

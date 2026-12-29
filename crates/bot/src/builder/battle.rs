@@ -365,10 +365,12 @@ impl Screen {
             .filter(|c| c.state == State::Ready)
             .copied()
             .collect();
+        // None of them is selected yet, so all the numbers are where they belong.
+        let frame = self.device.frame().await?;
         for (i, card) in ready.iter().enumerate() {
+            let units = builder::left_on(&frame, &self.known.lettering, card.at.0);
             self.tap(card.at.0, card.at.1, 0.06, 0.06).await?;
-            self.pause(0.15, 0.4).await;
-            let units = self.left_on(card.at.0).await?;
+            self.pause(0.1, 0.25).await;
             let (x, y) = landing[i % landing.len()];
             self.tap(x, y, 0.04, 0.04).await?;
             if let Some(recording) = recording {
@@ -377,7 +379,7 @@ impl Screen {
                     json!({ "card": card.at.0, "at": [x, y], "units": units }),
                 );
             }
-            self.pause(0.2, 0.5).await;
+            self.pause(0.12, 0.3).await;
             if i == 0 {
                 let now = builder::cards(&self.device.frame().await?);
                 let landed = units > 1 && self.left_on(card.at.0).await? < units;

@@ -2,6 +2,7 @@
 // everyone else follows on five calm places, so no Multi Mortar hits all of them at once. The
 // swarm of bats comes early, but waits while a Roaster would burn it.
 const TURNS = [0, 0.35, -0.35, 0.7, -0.7]; // where to land, turned from the calmest place, in radians
+const BETWEEN = 0.1; // how much worse a place is for each building on the way to the hall
 const CLOSE = 10; // tiles from which on a defense doesn't matter
 const MORTAR = 1; // how much worse a place is if a Multi Mortar reaches it
 const ROASTER = 1; // the same for a Roaster
@@ -39,7 +40,21 @@ const danger = (at: Place) => {
   }
   return sum;
 };
-const dangers = edge.map(danger);
+
+// Hardly any second village falls as a whole, so there the way to its hall counts, too: that's
+// worth a star of its own.
+const [hall] = battle.village === 2 ? battle.find("OTTOs Outpost") : [];
+const inTheWay = (at: Place) => {
+  if (!hall) return 0;
+  const [long, x, y] = [distance(at, hall) || 1, hall.x - at.x, hall.y - at.y];
+  const between = buildings.filter((one) => {
+    const along = ((one.x - at.x) * x + (one.y - at.y) * y) / long;
+    const aside = Math.abs((one.x - at.x) * y - (one.y - at.y) * x) / long;
+    return along > 0 && along < long && aside < 3;
+  });
+  return between.length;
+};
+const dangers = edge.map((at) => danger(at) + BETWEEN * inTheWay(at));
 const start = edge[dangers.indexOf(Math.min(...dangers))];
 
 /** The place of the edge that's turned from the start. */

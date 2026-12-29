@@ -33,6 +33,8 @@ const CLOSER: Duration = Duration::from_secs(5);
 const GONE: Duration = Duration::from_secs(3);
 /// How long a battle lasts from the first unit on.
 const LENGTH: Duration = Duration::from_secs(180);
+/// How old the last look may be after some were placed. Units are followed from one to the next.
+const WALK_ON: Duration = Duration::from_millis(1500);
 
 /// What the script's battle looks like.
 struct Fight<'a> {
@@ -335,8 +337,10 @@ impl Farm {
         if let Some(sight) = &mut self.sight {
             sight.at_most(unit, placed);
         }
-        // The others walk on while many are placed.
-        self.watch(fight).await?;
+        // The others walk on while many are placed, but every look takes longer than the taps.
+        if fight.looked.elapsed() > WALK_ON {
+            self.watch(fight).await?;
+        }
         Ok(landed)
     }
 
