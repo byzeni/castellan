@@ -15,11 +15,13 @@ use crate::attack::farm::{LEAST, SIDE};
 use crate::attack::follow::{Field, Follow, Group, Unit};
 use crate::attack::playing::Playing;
 use crate::attack::scripted::{group, place, refused};
+use crate::attack::sight::spots;
 use crate::builder::battle::{BATTLE, Camp, LASTS, SAME};
 use crate::builder::landing::{Ground, Standing};
 use crate::known::Ability;
 use crate::known::facts::{self, AllFacts};
 use crate::record::Recording;
+use crate::report::Event;
 use crate::screen::Screen;
 use crate::screen::view::View;
 
@@ -28,7 +30,7 @@ use crate::screen::view::View;
 const FRESH: Duration = Duration::from_millis(600);
 const RECENT: Duration = Duration::from_secs(4);
 /// How many tiles further out a unit is tried. The red line isn't the same everywhere.
-pub(crate) const FURTHER: [f64; 3] = [0.0, 1.5, 3.0];
+const FURTHER: [f64; 3] = [0.0, 1.5, 3.0];
 /// How long a card can still show an ability that was just used.
 const RESTS: Duration = Duration::from_secs(2);
 /// How often units are looked for, which takes longer than a look at the cards.
@@ -75,6 +77,8 @@ struct Fight<'a> {
     follow: Option<Follow>,
     field: Field,
     followed: Instant,
+    /// How many tiles further out the last unit landed.
+    out: f64,
     recording: &'a mut Option<Recording>,
 }
 
@@ -104,6 +108,7 @@ impl Screen {
             follow: self.follow_builder(ground).await?,
             field: Field::default(),
             followed: now,
+            out: 0.0,
             recording,
         };
         self.watch_cards(&mut fight).await?;
@@ -121,6 +126,7 @@ impl Screen {
                 }
             }
         }
+        self.report(Event::Units(Vec::new()));
         Ok(fight.slots.into_iter().filter_map(|s| s.camp).collect())
     }
 
@@ -242,7 +248,7 @@ impl Screen {
         card: usize,
         at: (f64, f64),
     ) -> Result<bool, Error> {
-        for tiles in FURTHER {
+        for tiles in outwards(fight.out) {
             let at = fight.ground.further(at, tiles);
             if !fight.ground.is_reachable(at) {
                 continue;
@@ -271,6 +277,7 @@ impl Screen {
                     self.place_rest(middle, (x, y)).await?;
                 }
                 if self.has_landed(middle).await? {
+                    fight.out = tiles;
                     let slot = &mut fight.slots[card];
                     // A card with several is gray then.
                     let state = if count > 1 {
@@ -389,7 +396,12 @@ impl Screen {
         }
         let fighters = self.known.builder_fighters();
         match fighters.and_then(|fighters| follow.look(fighters, frame, now)) {
-            Ok(field) => fight.field = field,
+            Ok(field) => {
+                let size = (frame.width, frame.height);
+                let shown = spots(&field.units, &fight.ground.grid(), size);
+                fight.field = field;
+                self.report(Event::Units(shown));
+            }
             Err(problem) => {
                 warn!("Can't find units: {problem}");
                 fight.follow = None;
@@ -421,6 +433,13 @@ impl Screen {
         });
         camps.collect()
     }
+}
+
+/// How many tiles further out a unit is tried, first as far as the last one landed. Where the red
+/// line is further away for one it mostly is for all, and every try in vain takes two seconds.
+pub(crate) fn outwards(last: f64) -> impl Iterator<Item = f64> {
+    let further = FURTHER.into_iter().filter(move |tiles| *tiles >= last);
+    further.chain(FURTHER.into_iter().filter(move |tiles| *tiles < last))
 }
 
 impl Fight<'_> {

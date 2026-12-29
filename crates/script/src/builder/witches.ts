@@ -6,6 +6,7 @@ const CLOSE = 10; // tiles from which on a defense doesn't matter
 const MORTAR = 1; // how much worse a place is if a Multi Mortar reaches it
 const ROASTER = 1; // the same for a Roaster
 const BURN = 2; // tiles around a Roaster's reach where the swarm waits
+const SETTLED = 4; // seconds after landing until the swarm has something to bite
 const LATE = 15; // seconds after landing until the others use what works only once
 const LAST = 25; // seconds before the end when nothing waits any longer
 
@@ -48,28 +49,35 @@ const turned = (by: number) => {
 };
 const places = TURNS.map(turned);
 
-// The hero is the first of them.
+const roasters = defenses.filter((one) => one.name === "Roaster");
+/** Whether a Roaster would burn the bats of a witch. Where there's none she needn't be seen. */
+const burns = (camp: Camp) => {
+  if (!roasters.length) return false;
+  const [witch] = battle.units(camp);
+  if (!witch) return true;
+  const close = (one: Building) => distance(one, witch) < one.range + BURN;
+  // It may have fallen, but looking for buildings takes a while.
+  return roasters.some(close) && battle.find("Roaster").some(close);
+};
+
+// From the first landing on, because it takes a while until everyone is there.
 const landed = new Map<number, number>();
-battle.ready().forEach((camp, i) => {
-  battle.deploy(camp, places[i % places.length]);
-  landed.set(camp.card, battle.time);
-  if (camp.hero) battle.wait(1);
-});
-
-/** Whether a Roaster would burn the bats that come out here. */
-const burns = (at: Place) =>
-  battle.find("Roaster").some((one) => distance(one, at) < one.range + BURN);
-
 battle.every(0.5, () => {
   for (const camp of battle.fighting().filter((one) => one.usable)) {
-    const fights = battle.time - (landed.get(camp.card) ?? 0);
+    const fights = battle.time - (landed.get(camp.card) ?? battle.time);
     if (camp.unit === WITCH) {
-      const [witch] = battle.units(camp);
-      if ((witch && !burns(witch)) || battle.timeLeft < LAST) battle.ability(camp);
+      if ((fights > SETTLED && !burns(camp)) || battle.timeLeft < LAST) battle.ability(camp);
     } else if (camp.hero ? camp.charges === 3 || camp.health < 30 : camp.ability === "again") {
       battle.ability(camp);
     } else if (camp.ability === "once" && (camp.health < 50 || fights > LATE)) {
       battle.ability(camp);
     }
   }
+});
+
+// The hero is the first of them.
+battle.ready().forEach((camp, i) => {
+  battle.deploy(camp, places[i % places.length]);
+  landed.set(camp.card, battle.time);
+  if (camp.hero) battle.wait(1);
 });

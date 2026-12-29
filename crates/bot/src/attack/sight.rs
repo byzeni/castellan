@@ -5,7 +5,7 @@ use std::collections::HashMap;
 use std::time::{Duration, Instant};
 
 use coc_device::Error;
-use coc_game::Frame;
+use coc_game::{BUILDER, Frame, Grid};
 use coc_vision::Base;
 use coc_vision::models::fighters::Finds;
 use coc_vision::pixels::motion::Before;
@@ -110,20 +110,20 @@ impl Sight {
         let track = self.track.as_ref();
         track.is_none_or(|track| track.stands(frame, base, place))
     }
+}
 
-    /// Where units are on a screen of this size.
-    fn spots(&self, base: &Base, (width, height): (usize, usize)) -> Vec<Spot> {
-        let spot = |unit: &Unit| {
-            let (x, y) = base.grid.screen(unit.place.0, unit.place.1);
-            Spot {
-                name: unit.name.clone(),
-                ours: unit.ours,
-                x: x / width as f64,
-                y: y / height as f64,
-            }
-        };
-        self.field.units.iter().map(spot).collect()
-    }
+/// Where units are on a screen of this size.
+pub(crate) fn spots(units: &[Unit], grid: &Grid, (width, height): (usize, usize)) -> Vec<Spot> {
+    let spot = |unit: &Unit| {
+        let (x, y) = grid.screen(unit.place.0, unit.place.1);
+        Spot {
+            name: unit.name.trim_start_matches(BUILDER).into(),
+            ours: unit.ours,
+            x: x / width as f64,
+            y: y / height as f64,
+        }
+    };
+    units.iter().map(spot).collect()
 }
 
 type Finding = Result<(), Box<dyn std::error::Error + Send + Sync>>;
@@ -151,7 +151,7 @@ impl Farm {
         {
             let found = sight.find(&mut self.screen.known, bar, frame, now);
             found.map_err(|e| Error::Odd(format!("can't find units: {e}")))?;
-            let spots = sight.spots(base, (frame.width, frame.height));
+            let spots = spots(&sight.field.units, &base.grid, (frame.width, frame.height));
             self.screen.report(Event::Units(spots));
         }
         Ok(frames)

@@ -20,7 +20,7 @@ use crate::attack::playing::Playing;
 use crate::attack::scripted::place;
 use crate::builder::battle::helps;
 use crate::builder::landing::{Standing, around, further, landings};
-use crate::builder::script::{FURTHER, Shown, building, group_there, named, unit_there};
+use crate::builder::script::{Shown, building, group_there, named, outwards, unit_there};
 use crate::config;
 use crate::known::Ability;
 
@@ -241,6 +241,8 @@ struct Fight<'a> {
     found: i32,
     /// The base before anything happened.
     whole: Vec<Standing>,
+    /// How many tiles further out the last camp landed.
+    out: f64,
     /// How long it takes to see that a camp landed.
     checks: i32,
     /// When each card was placed or its ability was used.
@@ -269,6 +271,7 @@ impl<'a> Fight<'a> {
             standing: Vec::new(),
             found: 0,
             whole: Vec::new(),
+            out: 0.0,
             checks: CHECKS,
             log: Vec::new(),
             asked: 0,
@@ -521,7 +524,7 @@ impl<'a> Fight<'a> {
 
     /// Places a camp, a bit further out if it can't land there.
     fn land(&mut self, card: usize, at: (f64, f64)) -> bool {
-        for tiles in FURTHER {
+        for tiles in outwards(self.out) {
             let (x, y) = further(&self.whole, at, tiles);
             self.pass(PICKS);
             let [x, y] = spot(coc_script::Place { x, y });
@@ -540,6 +543,7 @@ impl<'a> Fight<'a> {
             self.pass(self.checks - LOOKS);
             self.look();
             if landed {
+                self.out = tiles;
                 return true;
             }
         }
