@@ -87,6 +87,8 @@ pub struct Options {
     /// Hours after which the game is closed and opened again. `None` never does.
     #[schema(required, minimum = 1, maximum = 48)]
     pub restart: Option<u32>,
+    /// What the bot does when the server starts.
+    pub at_start: AtStart,
     /// Whether the bot starts the device's emulator if it's off or hangs, as far as this
     /// computer can.
     pub start_emulator: bool,
@@ -94,6 +96,16 @@ pub struct Options {
     pub hide_emulator: bool,
     /// Whether the bot updates the game in the Play Store once it has to be.
     pub update_game: bool,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum AtStart {
+    /// It goes on if it played before.
+    #[default]
+    Keep,
+    Play,
+    Stop,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
@@ -127,6 +139,7 @@ impl Default for Options {
             minutes: 60,
             breaks: None,
             restart: None,
+            at_start: AtStart::Keep,
             start_emulator: true,
             hide_emulator: false,
             update_game: false,

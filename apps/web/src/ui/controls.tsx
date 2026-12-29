@@ -346,16 +346,16 @@ export function TimeField({
 /** `icon` is the game's name of what it is, and `node` is shown instead of the label. */
 export type Option = { value: string; label: string; icon?: string; node?: ReactNode };
 
-export function Choice({
+export function Choice<V extends string>({
   label,
   value,
   options,
   onChange,
 }: {
   label?: string;
-  value: string;
-  options: Option[];
-  onChange: (value: string) => void;
+  value: V;
+  options: (Option & { value: V })[];
+  onChange: (value: V) => void;
 }) {
   return (
     <Select

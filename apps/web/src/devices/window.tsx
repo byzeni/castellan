@@ -3,7 +3,7 @@
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useNames } from "../device";
-import type { Device } from "../generated";
+import type { AtStart, Device } from "../generated";
 import {
   listEmulatorsOptions,
   startEmulatorMutation,
@@ -12,13 +12,19 @@ import {
 import { useSettings } from "../settings";
 import { Button } from "../ui/button";
 import { DeleteButton } from "../ui/confirm";
-import { GroupRow, Row, Switch, TextField } from "../ui/controls";
+import { Choice, GroupRow, Row, Switch, TextField } from "../ui/controls";
 import { Problem } from "../ui/problem";
 import { Window } from "../ui/window";
 import { Check } from "./check";
 import { useEmulators } from "./emulators";
 import { useFindAccounts } from "./find-accounts";
 import { Times } from "./times";
+
+const AT_START: { value: AtStart; label: string }[] = [
+  { value: "keep", label: "Keep last state" },
+  { value: "play", label: "Start bot" },
+  { value: "stop", label: "Stay stopped" },
+];
 
 export function DeviceWindow({
   device: { serial, ready, bot },
@@ -44,6 +50,13 @@ export function DeviceWindow({
           </span>
         </Row>
         <Times serial={serial} />
+        <Row label="When Castellan starts">
+          <Choice
+            value={setup.at_start}
+            options={AT_START}
+            onChange={(at_start) => save({ at_start })}
+          />
+        </Row>
         <Row label="Update the game automatically">
           <Switch checked={setup.update_game} onChange={(update_game) => save({ update_game })} />
         </Row>

@@ -28,7 +28,7 @@ use crate::log::{self, Lines};
 use crate::play::{Game, keep_playing};
 use crate::resume::Resume;
 use crate::revive::{self, Reviver};
-use crate::store::{Account, Store, png};
+use crate::store::{Account, AtStart, Store, png};
 use crate::works::{Kept, Works};
 
 type Error = Box<dyn std::error::Error + Send + Sync>;
@@ -254,11 +254,20 @@ impl Fleet {
         Err(BUSY)
     }
 
-    /// Goes on where the server stopped the last time.
+    /// Goes on where the server stopped the last time, unless the user wants it otherwise.
     pub fn resume(&self) {
-        for serial in self.resume.all() {
-            info!(serial, "Playing on after a restart");
-            self.begin(&serial, true);
+        let devices = self.store.settings().devices;
+        let played = self.resume.all();
+        let mut serials = played.clone();
+        serials.extend(devices.keys().cloned());
+        for serial in serials {
+            let at_start = devices.get(&serial).map(|setup| setup.options.at_start);
+            if plays(at_start.unwrap_or_default(), played.contains(&serial)) {
+                info!(serial, "Starting with the server");
+                self.begin(&serial, true);
+            } else {
+                self.resume.remove(&serial);
+            }
         }
     }
 
@@ -568,9 +577,26 @@ pub fn now() -> u64 {
     since.unwrap_or_default().as_millis() as u64
 }
 
+/// Whether the bot plays as soon as the server runs.
+fn plays(at_start: AtStart, before: bool) -> bool {
+    match at_start {
+        AtStart::Keep => before,
+        AtStart::Play => true,
+        AtStart::Stop => false,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_last_state_only_counts_if_its_kept() {
+        let both = |at_start| [plays(at_start, false), plays(at_start, true)];
+        assert_eq!(both(AtStart::Keep), [false, true]);
+        assert_eq!(both(AtStart::Play), [true, true]);
+        assert_eq!(both(AtStart::Stop), [false, false]);
+    }
 
     #[test]
     fn knows_when_everyone_is_done() {

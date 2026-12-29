@@ -112,6 +112,8 @@ export type Army = {
     kind: 'link';
 };
 
+export type AtStart = 'keep' | 'play' | 'stop';
+
 export type Attack = {
     /**
      * By its id. Only missing in older files.
@@ -840,6 +842,10 @@ export type Obstacles = {
  * What counts for all accounts on a device.
  */
 export type Options = {
+    /**
+     * What the bot does when the server starts.
+     */
+    at_start: AtStart;
     breaks: Breaks | null;
     /**
      * Whether the emulator's window is hidden while it runs.

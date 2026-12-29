@@ -34,6 +34,7 @@ const NEW_SETUP: Setup = {
   minutes: 60,
   breaks: null,
   restart: null,
+  at_start: "keep",
   start_emulator: true,
   hide_emulator: false,
   update_game: false,
