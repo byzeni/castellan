@@ -17,7 +17,9 @@ const OFFERS: [number, string][] = [
   [600_000, "300k to 600k"],
   [1_000_000, "600k to 1m"],
   [2_000_000, "1m to 2m"],
-  [Infinity, "Over 2m"],
+  [3_000_000, "2m to 3m"],
+  [5_000_000, "3m to 5m"],
+  [Infinity, "Over 5m"],
 ];
 
 /** Those with the same key together. Without one it isn't known. */
