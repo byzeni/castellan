@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.8.0](https://github.com/byzeni/castellan/compare/v0.7.1...v0.8.0) (2026-12-29)
+
+
+### Features
+
+* what the bot does when Castellan starts can be chosen ([b310ebc](https://github.com/byzeni/castellan/commit/b310ebc65079bea0510daf0e7fb865a7bc79bdda))
+
+
+### Bug Fixes
+
+* the live video doesn't break off on busy devices ([611ce58](https://github.com/byzeni/castellan/commit/611ce58619b7050ce324fc3f86fe96cff194ea03))
+
 ## [0.7.1](https://github.com/byzeni/castellan/compare/v0.7.0...v0.7.1) (2026-12-29)
 
 
