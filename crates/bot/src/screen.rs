@@ -20,7 +20,7 @@ use coc_vision::scene::{self, Place};
 use coc_vision::screens::battle;
 use coc_vision::text::lettering::UNITS;
 use coc_vision::text::words;
-use coc_vision::{Loot, Seen, Word, Words};
+use coc_vision::{Loot, Seen, Stored, Word, Words};
 use humantouch::{Human, Point, Profile, Rect};
 use tracing::{debug, info, warn};
 
@@ -32,6 +32,8 @@ use crate::screen::view::View;
 
 /// How often to look while waiting.
 const LOOK: Duration = Duration::from_millis(150);
+/// For so long nothing changes by itself.
+const STILL: Duration = Duration::from_millis(1500);
 /// Waiting for something that doesn't respond helps mostly, but not if it says so again this soon
 /// and more often than that.
 const WAITS: Duration = Duration::from_secs(120);
@@ -64,6 +66,10 @@ pub struct Screen {
     zoomed_out: bool,
     /// What it saw last.
     seen: Option<View>,
+    /// When the own village was in view the last time.
+    at_home: Option<Moment>,
+    /// What was in its storages, and when.
+    pub(crate) read: Option<(Moment, Stored)>,
     /// When the last picture was reported.
     shown: Option<Instant>,
     /// When Android said the last time that something doesn't respond, and how often in a row.
@@ -73,6 +79,10 @@ pub struct Screen {
     /// The same for the window that was found last away from its place.
     window_moved: (i32, i32),
 }
+
+/// When something was seen, and how often the device had been touched until then.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Moment(Instant, u64);
 
 /// One steady look at the screen.
 pub struct Look {
@@ -106,9 +116,21 @@ impl Screen {
             taps: 0,
             zoomed_out: false,
             seen: None,
+            at_home: None,
+            read: None,
             shown: None,
             awake: None,
         })
+    }
+
+    pub(crate) fn moment(&self) -> Moment {
+        Moment(Instant::now(), self.device.touches())
+    }
+
+    /// Whether what was seen then surely is still the same: it's not long ago, and nothing was
+    /// touched since.
+    pub(crate) fn is_untouched(&self, Moment(at, touches): Moment) -> bool {
+        at.elapsed() < STILL && touches == self.device.touches()
     }
 
     pub fn doing(&self, what: Doing) {

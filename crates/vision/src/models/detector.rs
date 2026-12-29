@@ -20,8 +20,9 @@ const SIZE: usize = 640;
 /// What the model's training subtracted from and divided each color by.
 pub(crate) const MEAN: [f32; 3] = [0.485, 0.456, 0.406];
 pub(crate) const SPREAD: [f32; 3] = [0.229, 0.224, 0.225];
-/// How much neighboring squares share. More than the largest building needs.
-const OVERLAP: f64 = 0.4;
+/// How much neighboring squares share. More than the largest building needs, and just little enough
+/// that 8 squares cover a frame of 16:9.
+const OVERLAP: f64 = 0.33;
 
 /// A building: its type, how sure the model is, and the box around its footprint.
 #[derive(Clone, Debug, PartialEq)]

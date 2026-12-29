@@ -31,8 +31,15 @@ const GIFTS: usize = 4;
 impl Screen {
     /// Reads what's in the storages of the village that's open, and tells it.
     pub async fn stored(&mut self) -> Result<Option<Stored>, Error> {
+        // Several chores ask one right after the other.
+        if let Some((seen, stored)) = self.read
+            && self.is_untouched(seen)
+        {
+            return Ok(Some(stored));
+        }
         let stored = self.read_stored().await?;
         if let Some(stored) = stored {
+            self.read = Some((self.moment(), stored));
             self.report(Event::Stored(stored));
         }
         Ok(stored)

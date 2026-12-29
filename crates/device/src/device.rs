@@ -1,4 +1,6 @@
 use std::fmt::Write;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
 
 use coc_game::Frame;
@@ -33,6 +35,8 @@ pub struct Device {
     /// How far the game moves its buttons in, once someone found out. Every picture gets it, see
     /// `coc_game::Layout`.
     pub inset: usize,
+    /// How often something was done on it, see `touches`.
+    touched: Arc<AtomicU64>,
 }
 
 impl Device {
@@ -42,6 +46,7 @@ impl Device {
             serial: serial.into(),
             panel: Panel::default(),
             inset: 0,
+            touched: Arc::default(),
         };
         let text = device.text("wm size").await?;
         let size = |name: &str| {
@@ -55,6 +60,16 @@ impl Device {
         let shown = size("Override size: ").unwrap_or(built);
         device.panel = Panel { built, shown };
         Ok(device)
+    }
+
+    /// Goes up whenever something was touched, typed or started, so whoever knows the number from
+    /// before can tell whether that's the case.
+    pub fn touches(&self) -> u64 {
+        self.touched.load(Ordering::Relaxed)
+    }
+
+    fn touch(&self) {
+        self.touched.fetch_add(1, Ordering::Relaxed);
     }
 
     pub(crate) async fn run(&self, command: &str) -> Result<Vec<u8>> {
@@ -75,12 +90,14 @@ impl Device {
 
     /// Presses Android's Back key.
     pub async fn back(&self) -> Result<()> {
+        self.touch();
         self.run(&format!("input keyevent {BACK}")).await?;
         Ok(())
     }
 
     /// Types into the field that's open. Android can only do that with plain letters and signs.
     pub async fn write(&self, text: &str) -> Result<()> {
+        self.touch();
         let text = text.replace(' ', "%s").replace('\'', r"'\''");
         self.run(&format!("input text '{text}'")).await?;
         Ok(())
@@ -88,6 +105,7 @@ impl Device {
 
     /// Presses Enter, which closes the keyboard.
     pub async fn enter(&self) -> Result<()> {
+        self.touch();
         self.run(&format!("input keyevent {ENTER}")).await?;
         Ok(())
     }
@@ -146,6 +164,7 @@ impl Device {
 
     /// Starts an app the way its icon does.
     pub async fn start(&self, app: &str) -> Result<()> {
+        self.touch();
         let launcher = "cmd package resolve-activity --brief -c android.intent.category.LAUNCHER";
         let found = self.text(&format!("{launcher} {app}")).await?;
         let activity = found.lines().last().unwrap_or_default().trim();
@@ -160,6 +179,7 @@ impl Device {
     }
 
     pub async fn stop(&self, app: &str) -> Result<()> {
+        self.touch();
         self.run(&format!("am force-stop {app}")).await?;
         Ok(())
     }
@@ -269,6 +289,7 @@ impl Device {
     /// Plays a gesture and waits until it's over. After an error nobody knows
     /// how much of it arrived, so look at the screen before the next one.
     pub async fn play(&self, gesture: &Gesture) -> Result<()> {
+        self.touch();
         let lines = lines(gesture, self.turn().await?, self.panel);
         let mut stream = self.stream(DAEMON).await?;
         stream.write_all(lines.as_bytes()).await?;

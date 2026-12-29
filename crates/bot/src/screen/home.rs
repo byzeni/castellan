@@ -105,6 +105,10 @@ impl Screen {
     /// Comes home from any screen. If going back doesn't help, like after the
     /// game disconnected, it's started again.
     pub async fn home(&mut self) -> Result<(), Error> {
+        // Many chores only look whether there's something to do, one right after the other.
+        if self.at_home.is_some_and(|seen| self.is_untouched(seen)) {
+            return Ok(());
+        }
         let start = Instant::now();
         // When the screen got unknown, and how often going back was tried.
         let (mut unknown, mut backs) = (None, 0);
@@ -113,7 +117,10 @@ impl Screen {
         while start.elapsed() < Duration::from_secs(240) {
             let look = self.look().await?;
             match look.view {
-                View::Home => return Ok(()),
+                View::Home => {
+                    self.at_home = Some(self.moment());
+                    return Ok(());
+                }
                 View::BuilderHome => {
                     // Its own loop, so it isn't tried forever.
                     if !Box::pin(self.sail(true)).await? {
