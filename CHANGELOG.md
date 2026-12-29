@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.11.1](https://github.com/byzeni/castellan/compare/v0.11.0...v0.11.1) (2026-12-29)
+
+
+### Bug Fixes
+
+* spells are cast sooner ([3a2e3b4](https://github.com/byzeni/castellan/commit/3a2e3b445ce89b5c6a1cdd96805fd2ab202f66cc))
+* the game is closed while nobody plays, also after a restart ([262e427](https://github.com/byzeni/castellan/commit/262e4273014bd616b15cdbd207b7b4a391c20b2c))
+* walls don't make the bot check helpers and running upgrades again ([d2b6d9e](https://github.com/byzeni/castellan/commit/d2b6d9ebecf25745deff9a194c1879149764d9f3))
+
+
+### Performance Improvements
+
+* the bot looks less often, and finds buildings in half the time ([e832123](https://github.com/byzeni/castellan/commit/e8321239c6f73e9af5dd0b60eefda77e04f67d43))
+
 ## [0.11.0](https://github.com/byzeni/castellan/compare/v0.10.0...v0.11.0) (2026-12-29)
 
 
