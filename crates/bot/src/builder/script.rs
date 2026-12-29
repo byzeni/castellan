@@ -9,7 +9,7 @@ use coc_vision::models::fighters::Finds;
 use coc_vision::screens::builder::{self, State};
 use serde::Serialize;
 use serde_json::{Value, json};
-use tracing::{info, warn};
+use tracing::{debug, info, warn};
 
 use crate::attack::farm::{LEAST, SIDE};
 use crate::attack::follow::{Field, Follow, Group, Unit};
@@ -29,6 +29,11 @@ use crate::screen::view::View;
 /// take longer to find.
 const FRESH: Duration = Duration::from_millis(600);
 const RECENT: Duration = Duration::from_secs(4);
+/// The same for the cards while a script places one unit after the other. A look takes as long as
+/// placing half a unit, and buildings aren't looked for at all then.
+const HURRIED: Duration = Duration::from_secs(2);
+/// How long after one unit it doesn't place others any more.
+const PLACES: Duration = Duration::from_secs(3);
 /// How many tiles further out a unit is tried. The red line isn't the same everywhere.
 const FURTHER: [f64; 3] = [0.0, 1.5, 3.0];
 /// How long a card can still show an ability that was just used.
@@ -39,6 +44,8 @@ const FOLLOWS: Duration = Duration::from_secs(1);
 const FOUND: Duration = Duration::from_secs(3);
 /// How long a battle lasts from the first camp on, in each village.
 const LENGTH: Duration = Duration::from_secs(120);
+/// How long after its tap a card surely shows that its unit landed.
+const SHOWS: Duration = Duration::from_millis(900);
 /// How many looks in a row without any cards mean that it's over.
 const EMPTY: usize = 8;
 
@@ -59,6 +66,17 @@ struct Slot {
     camp: Option<Camp>,
     /// How many looks in a row it could be placed although it is.
     again: usize,
+    /// Its tap, until the card shows that it landed.
+    tapped: Option<Tapped>,
+}
+
+/// Where in tiles a unit was placed, and when.
+#[derive(Clone, Copy)]
+struct Tapped {
+    on: (f64, f64),
+    /// As the script wanted it, which can be closer to the base.
+    wanted: (f64, f64),
+    after: Duration,
 }
 
 struct Fight<'a> {
@@ -79,8 +97,8 @@ struct Fight<'a> {
     follow: Option<Follow>,
     field: Field,
     followed: Instant,
-    /// How many tiles further out the last unit landed.
-    out: f64,
+    /// How many tiles further out the last unit landed, once one did.
+    out: Option<f64>,
     recording: &'a mut Option<Recording>,
 }
 
@@ -110,7 +128,7 @@ impl Screen {
             follow: self.follow_builder(ground).await?,
             field: Field::default(),
             followed: now,
-            out: 0.0,
+            out: None,
             recording,
         };
         self.watch_cards(&mut fight).await?;
@@ -148,7 +166,9 @@ impl Screen {
     async fn answer(&mut self, fight: &mut Fight<'_>, request: Request) -> Result<Answer, Error> {
         // Placing looks by itself, and every moment counts then.
         let places = matches!(request, Request::Place { .. });
-        if !fight.over && !places && fight.looked.elapsed() > FRESH {
+        let hurries = fight.hurries();
+        let fresh = if hurries { HURRIED } else { FRESH };
+        if !fight.over && !places && fight.looked.elapsed() > fresh {
             self.watch_cards(fight).await?;
         }
         if fight.over {
@@ -159,7 +179,7 @@ impl Screen {
             Request::Army => Answer::Is(self.army(fight)),
             Request::Buildings => {
                 let started = fight.slots.iter().any(|slot| slot.camp.is_some());
-                if started && fight.counted.elapsed() > RECENT {
+                if started && !hurries && fight.counted.elapsed() > RECENT {
                     let frame = self.device.frame().await?;
                     let found = self.known.find_in_builder_base(&frame, LEAST, SIDE);
                     let found = found.map_err(|e| Error::Odd(format!("no detector: {e}")))?;
@@ -243,62 +263,86 @@ impl Screen {
     }
 
     /// Places a card, a bit further out if it can't land there. `false` if that doesn't work
-    /// either.
+    /// either. Once it's known how far out units land, the next ones aren't waited for, like a
+    /// person does it: `watch_cards` sees who didn't land.
     async fn land(
         &mut self,
         fight: &mut Fight<'_>,
         card: usize,
         at: (f64, f64),
     ) -> Result<bool, Error> {
-        for tiles in outwards(fight.out) {
-            let at = fight.ground.further(at, tiles);
-            if !fight.ground.is_reachable(at) {
+        if let (Some(tiles), 1) = (fight.out, fight.slots[card].count) {
+            let on = fight.ground.further(at, tiles);
+            if fight.ground.is_reachable(on) {
+                self.tap_down(fight, card, (at, on)).await?;
+                return Ok(true);
+            }
+        }
+        self.land_surely(fight, card, at).await
+    }
+
+    /// Selects a card and taps where its unit should land.
+    async fn tap_down(
+        &mut self,
+        fight: &mut Fight<'_>,
+        card: usize,
+        (wanted, on): ((f64, f64), (f64, f64)),
+    ) -> Result<(), Error> {
+        let (x, y) = fight.slots[card].tap;
+        self.tap(x, y, 0.06, 0.06).await?;
+        self.pause(0.1, 0.22).await;
+        let (x, y) = fight.ground.on_screen(on);
+        self.tap(x, y, 0.012, 0.012).await?;
+        let slot = &mut fight.slots[card];
+        if let Some(recording) = &mut fight.recording {
+            let place = json!({ "card": slot.at, "at": [x, y], "units": slot.count });
+            recording.note("place", place);
+        }
+        slot.state = State::Fighting;
+        slot.camp = Some(Camp {
+            at: slot.at,
+            placed: Instant::now(),
+            used: None,
+        });
+        slot.tapped = Some(Tapped {
+            on,
+            wanted,
+            after: fight.since.elapsed(),
+        });
+        self.pause(0.05, 0.12).await;
+        Ok(())
+    }
+
+    /// The same as `land`, and waits until the card shows it.
+    async fn land_surely(
+        &mut self,
+        fight: &mut Fight<'_>,
+        card: usize,
+        at: (f64, f64),
+    ) -> Result<bool, Error> {
+        for tiles in outwards(fight.out.unwrap_or(0.0)) {
+            let on = fight.ground.further(at, tiles);
+            if !fight.ground.is_reachable(on) {
                 continue;
             }
-            let middle = fight.slots[card].at;
-            let (x, y) = fight.slots[card].tap;
-            self.tap(x, y, 0.06, 0.06).await?;
-            self.pause(0.1, 0.22).await;
-            let count = fight.slots[card].count;
-            let (x, y) = fight.ground.on_screen(at);
-            self.tap(x, y, 0.012, 0.012).await?;
-            if let Some(recording) = &mut fight.recording {
-                let place = json!({ "card": middle, "at": [x, y], "units": count });
-                recording.note("place", place);
-            }
-            let tapped = fight.since.elapsed();
-            let camp = Camp {
-                at: fight.slots[card].at,
-                placed: Instant::now(),
-                used: None,
-            };
+            self.tap_down(fight, card, (at, on)).await?;
+            let Slot {
+                at: middle, count, ..
+            } = fight.slots[card];
             for _ in 0..5 {
-                self.pause(0.05, 0.1).await;
                 // Once one of them landed, the others can, too.
                 if count > 1 && self.left_on(middle).await? < count {
-                    self.place_rest(middle, (x, y)).await?;
+                    let place = fight.ground.on_screen(on);
+                    self.place_rest(middle, place).await?;
                 }
                 if self.has_landed(middle).await? {
-                    fight.out = tiles;
-                    let slot = &mut fight.slots[card];
-                    // A card with several is gray then.
-                    let state = if count > 1 {
-                        State::Gone
-                    } else {
-                        State::Fighting
-                    };
-                    (slot.state, slot.camp) = (state, Some(camp));
-                    let names = match &slot.unit {
-                        Some(unit) => vec![unit.as_str()],
-                        None if slot.hero => BUILDER_HEROES.to_vec(),
-                        None => Vec::new(),
-                    };
-                    if let Some(follow) = &mut fight.follow {
-                        follow.placed_card(card, &names, count, at, tapped);
-                    }
+                    fight.out = Some(tiles);
+                    fight.landed(card);
                     return Ok(true);
                 }
+                self.pause(0.05, 0.1).await;
             }
+            fight.slots[card].take_back();
         }
         Ok(false)
     }
@@ -332,6 +376,7 @@ impl Screen {
         fight.over |= fight.empty > EMPTY;
         // All of them are there from the start.
         let start = fight.slots.is_empty();
+        let (mut landed, mut missed) = (Vec::new(), Vec::new());
         for card in cards {
             if start {
                 fight.slots.push(Slot {
@@ -347,12 +392,25 @@ impl Screen {
                     count: builder::left_on(&frame, &self.known.lettering, card.at.0),
                     camp: None,
                     again: 0,
+                    tapped: None,
                 });
             }
-            let same = |slot: &&mut Slot| (slot.at - card.at.0).abs() < near;
-            let Some(slot) = fight.slots.iter_mut().find(same) else {
+            let same = |slot: &Slot| (slot.at - card.at.0).abs() < near;
+            let Some(i) = fight.slots.iter().position(same) else {
                 continue;
             };
+            let slot = &mut fight.slots[i];
+            if let Some(tapped) = slot.tapped {
+                if card.state != State::Ready {
+                    landed.push(i);
+                } else {
+                    let since = slot.camp.map(|camp| camp.placed.elapsed());
+                    if since > Some(SHOWS) {
+                        missed.push((i, tapped.wanted));
+                    }
+                    continue;
+                }
+            }
             if slot.camp.is_some() && card.state == State::Ready {
                 // The next village, or only a moment.
                 slot.again += 1;
@@ -371,6 +429,9 @@ impl Screen {
                 slot.unit = name.map(String::from);
             }
         }
+        for card in landed {
+            fight.landed(card);
+        }
         // The first card is the hero's, but can't be told any more once it's gone.
         if let Some(first) = fight.slots.first_mut().filter(|_| start) {
             first.hero |= first.state == State::Gone && first.unit.is_none();
@@ -385,6 +446,11 @@ impl Screen {
         let calm = placed.map(|camp| camp.placed.elapsed()).min() > Some(FOUND);
         fight.over |= !left && !fights && calm;
         self.find_units(fight, &frame);
+        for (card, wanted) in missed {
+            debug!("{} didn't land, trying again", fight.slots[card].name());
+            fight.slots[card].take_back();
+            self.land_surely(fight, card, wanted).await?;
+        }
         Ok(())
     }
 
@@ -453,6 +519,36 @@ pub(crate) fn outwards(last: f64) -> impl Iterator<Item = f64> {
 }
 
 impl Fight<'_> {
+    /// Whether the script is placing one unit after the other, and some are left.
+    fn hurries(&self) -> bool {
+        let placed = self.slots.iter().filter_map(|slot| slot.camp);
+        let last = placed.map(|camp| camp.placed.elapsed()).min();
+        last.is_some_and(|last| last < PLACES)
+            && self.slots.iter().any(|slot| slot.state == State::Ready)
+    }
+
+    /// A card showed that its unit landed.
+    fn landed(&mut self, card: usize) {
+        let slot = &mut self.slots[card];
+        let Some(tapped) = slot.tapped.take() else {
+            return;
+        };
+        // One with several is gray then.
+        slot.state = if slot.count > 1 {
+            State::Gone
+        } else {
+            State::Fighting
+        };
+        let names = match &slot.unit {
+            Some(unit) => vec![unit.as_str()],
+            None if slot.hero => BUILDER_HEROES.to_vec(),
+            None => Vec::new(),
+        };
+        if let Some(follow) = &mut self.follow {
+            follow.placed_card(card, &names, slot.count, tapped.on, tapped.after);
+        }
+    }
+
     /// Why a card can't be placed somewhere, if so.
     fn refuses(&self, card: usize, at: (f64, f64)) -> Option<String> {
         let Some(slot) = self.slots.get(card) else {
@@ -467,6 +563,11 @@ impl Fight<'_> {
 }
 
 impl Slot {
+    /// It didn't land after all.
+    fn take_back(&mut self) {
+        (self.state, self.camp, self.tapped) = (State::Ready, None, None);
+    }
+
     /// What scripts call it.
     fn name(&self) -> &str {
         match &self.unit {
