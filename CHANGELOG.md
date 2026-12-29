@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.10.0](https://github.com/byzeni/castellan/compare/v0.9.1...v0.10.0) (2026-12-29)
+
+
+### Features
+
+* stats tell whether it's going better, and what brings most ([ae0d50b](https://github.com/byzeni/castellan/commit/ae0d50b8afc87dff0d21982ff2c1825ee1e03359))
+
+
+### Bug Fixes
+
+* an account's row is never just its name ([8750371](https://github.com/byzeni/castellan/commit/8750371cc2454b7f83193f870b73cabb2025a374))
+
 ## [0.9.1](https://github.com/byzeni/castellan/compare/v0.9.0...v0.9.1) (2026-12-29)
 
 
