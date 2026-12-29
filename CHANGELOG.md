@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.7.0](https://github.com/byzeni/castellan/compare/v0.6.2...v0.7.0) (2026-12-29)
+
+
+### Features
+
+* the login can be left to a proxy ([3f44097](https://github.com/byzeni/castellan/commit/3f440971c64b13ea26650b06f48a46ab4700b592))
+
 ## [0.6.2](https://github.com/byzeni/castellan/compare/v0.6.1...v0.6.2) (2026-12-28)
 
 
