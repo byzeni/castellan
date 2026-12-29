@@ -315,8 +315,9 @@ impl Screen {
     async fn watch_cards(&mut self, fight: &mut Fight<'_>) -> Result<(), Error> {
         let goes_on = |view| matches!(view, View::Battle | View::Scout | View::Unknown);
         let mut frame = self.device.frame().await?;
-        // The end shows in one picture, but only a closer look is sure.
-        if !goes_on(self.view(&frame)) {
+        // Its cards say that it goes on. Reading the whole screen takes much longer. The end shows
+        // in one picture, but only a closer look is sure.
+        if builder::cards(&frame).is_empty() && !goes_on(self.view(&frame)) {
             let look = self.look().await?;
             if !goes_on(look.view) {
                 fight.over = true;

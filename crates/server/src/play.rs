@@ -144,6 +144,8 @@ pub async fn keep_playing(game: &Game, mut reviver: Reviver) {
         ..Memory::default()
     };
     if game.resumed {
+        // After a start adb knows nobody yet.
+        reviver.revive(&game.store.settings().setup(serial)).await;
         for (village, waits) in game.store.waits(now()) {
             memory.notes.entry(village).or_default().wait(&waits);
         }

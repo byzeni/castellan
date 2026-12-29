@@ -39,6 +39,63 @@ pub struct Shape {
     pixels: Vec<(i64, i64, f32)>,
 }
 
+/// Some pixels of a text. It's compared at a million places, so nothing is calculated twice.
+#[derive(Default)]
+struct Sample {
+    pixels: Vec<(i64, i64, f64)>,
+    /// The corners they're within.
+    from: (i64, i64),
+    to: (i64, i64),
+    /// Of how white they are.
+    sum: f64,
+    squares: f64,
+}
+
+impl Sample {
+    /// Where the pixels are in the picture's data, counted from the first one's row and column.
+    fn offsets(&self, gray: &Plane) -> Vec<(usize, f64)> {
+        let at =
+            |x: i64, y: i64| ((y - self.from.1) as usize) * gray.width + (x - self.from.0) as usize;
+        let pixels = self.pixels.iter();
+        pixels.map(|(x, y, white)| (at(*x, *y), *white)).collect()
+    }
+
+    fn fit(&self, gray: &Plane, u: i64, v: i64) -> f32 {
+        self.fit_at(gray, &self.offsets(gray), u, v)
+    }
+
+    fn fit_at(&self, gray: &Plane, offsets: &[(usize, f64)], u: i64, v: i64) -> f32 {
+        let (left, top) = (self.from.0 + u, self.from.1 + v);
+        let (right, bottom) = (self.to.0 + u, self.to.1 + v);
+        if left < 0 || top < 0 || right >= gray.width as i64 || bottom >= gray.height as i64 {
+            return -1.0;
+        }
+        let data = &gray.values[top as usize * gray.width + left as usize..];
+        // Four sums side by side, which processors can do at once.
+        let mut sums = [[0.0_f64; 4]; 3];
+        let mut add = |lane: usize, (at, white): &(usize, f64)| {
+            let gray = f64::from(data[*at]);
+            sums[0][lane] += gray;
+            sums[1][lane] += gray * gray;
+            sums[2][lane] += white * gray;
+        };
+        let fours = offsets.chunks_exact(4);
+        let rest = fours.remainder();
+        for four in fours {
+            (0..4).for_each(|lane| add(lane, &four[lane]));
+        }
+        rest.iter().for_each(|one| add(0, one));
+        let [sg, sgg, swg] = sums.map(|lanes| lanes.iter().sum::<f64>());
+        let n = offsets.len() as f64;
+        let (text, picture) = (self.squares - self.sum * self.sum / n, sgg - sg * sg / n);
+        // A nearly flat picture shows nothing.
+        if text <= 0.0 || picture < 16.0 * n {
+            return 0.0;
+        }
+        ((swg - self.sum * sg / n) / (text * picture).sqrt()) as f32
+    }
+}
+
 impl Lettering {
     pub fn new(font: Vec<u8>) -> Result<Self, InvalidFont> {
         let font = FontVec::try_from_vec(font)?;
@@ -122,32 +179,30 @@ impl Shape {
     /// How well the picture fits the text moved by some pixels: 1 is perfect.
     /// Only contrast counts, so it also works through clouds or a dark veil.
     pub fn fit(&self, gray: &Plane, u: i64, v: i64) -> f32 {
-        self.fit_some(gray, u, v, 1)
+        self.sample(1).fit(gray, u, v)
     }
 
-    /// The same from every `skip`th pixel only.
-    fn fit_some(&self, gray: &Plane, u: i64, v: i64, skip: usize) -> f32 {
-        let (mut n, mut sw, mut sg, mut sww, mut sgg, mut swg) = (0.0_f64, 0.0, 0.0, 0.0, 0.0, 0.0);
-        for (x, y, white) in self.pixels.iter().step_by(skip) {
-            let (x, y) = (x + u, y + v);
-            if x < 0 || y < 0 || x >= gray.width as i64 || y >= gray.height as i64 {
-                return -1.0;
-            }
-            let gray = f64::from(gray.at(x as usize, y as usize));
-            let white = f64::from(*white);
-            n += 1.0;
-            sw += white;
-            sg += gray;
-            sww += white * white;
-            sgg += gray * gray;
-            swg += white * gray;
+    /// Every `skip`th pixel, with everything that's the same wherever they are.
+    fn sample(&self, skip: usize) -> Sample {
+        let pixels = self.pixels.iter().step_by(skip);
+        let mut sample = Sample {
+            pixels: pixels
+                .map(|(x, y, white)| (*x, *y, f64::from(*white)))
+                .collect(),
+            ..Sample::default()
+        };
+        let edge = |edge: Option<i64>| edge.unwrap_or(0);
+        let (xs, ys) = (
+            || sample.pixels.iter().map(|p| p.0),
+            || sample.pixels.iter().map(|p| p.1),
+        );
+        sample.from = (edge(xs().min()), edge(ys().min()));
+        sample.to = (edge(xs().max()), edge(ys().max()));
+        for (_, _, white) in &sample.pixels {
+            sample.sum += white;
+            sample.squares += white * white;
         }
-        let (text, picture) = (sww - sw * sw / n, sgg - sg * sg / n);
-        // A nearly flat picture shows nothing.
-        if text <= 0.0 || picture < 16.0 * n {
-            return 0.0;
-        }
-        ((swg - sw * sg / n) / (text * picture).sqrt()) as f32
+        sample
     }
 
     /// How bright the letters themselves are in the picture, from 0 to 255. Those outside of it
@@ -186,11 +241,13 @@ impl Shape {
         least: f32,
         worth: impl Fn(i64, i64) -> bool,
     ) -> Vec<(f32, i64, i64)> {
-        let skip = (self.pixels.len() / 60).max(1);
+        let few = self.sample((self.pixels.len() / 60).max(1));
+        let all_pixels = self.sample(1);
         let all = (from.1..=to.1).flat_map(|v| (from.0..=to.0).map(move |u| (u, v)));
         // A few pixels rule out most places.
-        all.filter(|(u, v)| worth(*u, *v) && self.fit_some(gray, *u, *v, skip) > 0.45)
-            .map(|(u, v)| (self.fit(gray, u, v), u, v))
+        let few_at = few.offsets(gray);
+        all.filter(|(u, v)| worth(*u, *v) && few.fit_at(gray, &few_at, *u, *v) > 0.45)
+            .map(|(u, v)| (all_pixels.fit(gray, u, v), u, v))
             .filter(|place| place.0 > least)
             .collect()
     }
