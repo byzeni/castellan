@@ -87,8 +87,8 @@ struct Memory {
     problems: u32,
     /// Whose village the game opened last, as far as that's known.
     whose: Option<String>,
-    /// Whether the game may be open.
-    opened: bool,
+    /// Whether the game surely is closed, because nobody plays.
+    closed: bool,
     /// Whether the user knows that the game needs an update.
     outdated: bool,
     /// Who plays now because the user wants it, whatever limits say, and since when.
@@ -321,7 +321,7 @@ impl Game {
                 Some(open) => open,
                 closed => closed.insert(self.open().await?),
             };
-            memory.opened = true;
+            memory.closed = false;
             if memory.needs_break(&setup.options, &mut open.player) {
                 continue;
             }
@@ -629,7 +629,7 @@ impl Game {
             Some(open) => open,
             closed => closed.insert(self.open().await?),
         };
-        memory.opened = true;
+        memory.closed = false;
         if self
             .reach(open, account, &mut memory.whose)
             .await?
@@ -652,7 +652,7 @@ impl Game {
             done?;
         }
         open.close().await?;
-        memory.opened = false;
+        memory.closed = true;
         Ok(true)
     }
 
@@ -813,15 +813,17 @@ impl Game {
         });
         if !rested {
             info!("{why} until {}", clock(time));
+        }
+        if !memory.closed {
             if let Some(open) = open {
                 open.close().await?;
-            } else if memory.opened
-                && let Ok(device) = Device::open(self.adb.clone(), &self.serial).await
-            {
-                // After an error it's still open.
+                memory.closed = true;
+            } else if let Ok(device) = Device::open(self.adb.clone(), &self.serial).await {
+                // It can be open from before an error or a restart. The device may only connect
+                // later, then the next time does it.
                 device.stop(GAME).await?;
+                memory.closed = true;
             }
-            memory.opened = false;
         }
         tokio::select! {
             () = tokio::time::sleep(time.min(LOOKS)) => {}
