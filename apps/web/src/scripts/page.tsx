@@ -40,6 +40,7 @@ const TEMPLATES: Record<Village, { template: Template; title: string }[]> = {
   builder: [
     { template: "example", title: "Example" },
     { template: "bot", title: "Bot's attack" },
+    { template: "night_witches", title: "Night Witches" },
   ],
 };
 

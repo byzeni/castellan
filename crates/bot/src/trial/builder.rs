@@ -706,6 +706,8 @@ mod tests {
             (Template::Bot, [witch, witch]),
             (Template::Bot, [pekka, witch]),
             (Template::Bot, ["BB Beta Minion", "BB Cannon Cart"]),
+            (Template::NightWitches, [witch, witch]),
+            (Template::NightWitches, [pekka, witch]),
         ] {
             let army = config::BuilderArmy {
                 hero: "BB Battle Machine".into(),

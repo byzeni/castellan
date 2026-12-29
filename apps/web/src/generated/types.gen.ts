@@ -1312,7 +1312,7 @@ export type Target = {
 /**
  * What a new script starts as.
  */
-export type Template = 'example' | 'electro_dragons' | 'bot';
+export type Template = 'example' | 'electro_dragons' | 'bot' | 'night_witches';
 
 export type Text = {
     text: string;

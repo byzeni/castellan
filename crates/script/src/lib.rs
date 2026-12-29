@@ -33,6 +33,8 @@ pub enum Template {
     ElectroDragons,
     /// What the bot does by itself, only for the Builder Base.
     Bot,
+    /// An attack with Night Witches, only for the Builder Base.
+    NightWitches,
 }
 
 impl Template {
@@ -41,6 +43,7 @@ impl Template {
             (Self::ElectroDragons, Village::Home) => include_str!("dragons.ts"),
             (_, Village::Home) => include_str!("home.ts"),
             (Self::Bot, Village::Builder) => include_str!("builder/bot.ts"),
+            (Self::NightWitches, Village::Builder) => include_str!("builder/witches.ts"),
             (_, Village::Builder) => include_str!("builder/example.ts"),
         }
     }
