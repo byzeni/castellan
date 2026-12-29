@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.9.1](https://github.com/byzeni/castellan/compare/v0.9.0...v0.9.1) (2026-12-29)
+
+
+### Bug Fixes
+
+* scripts place units in the Builder Base without waiting for each one ([bc6210e](https://github.com/byzeni/castellan/commit/bc6210ebfc08ac5ff1a3deede02e934891630f86))
+
+
+### Performance Improvements
+
+* labels on the screen are found in half the time ([3f53fe3](https://github.com/byzeni/castellan/commit/3f53fe373631936b46a7ff5b5082bc18b5d4b50d))
+
 ## [0.9.0](https://github.com/byzeni/castellan/compare/v0.8.0...v0.9.0) (2026-12-29)
 
 
