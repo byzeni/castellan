@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.11.0](https://github.com/byzeni/castellan/compare/v0.10.0...v0.11.0) (2026-12-29)
+
+
+### Features
+
+* the stats show when each account played, and why not at other times ([14056bd](https://github.com/byzeni/castellan/commit/14056bd778af7ac97dff5fe026a9321ccafc6012))
+
+
+### Bug Fixes
+
+* stats tell rich bases apart, too ([912d26a](https://github.com/byzeni/castellan/commit/912d26a9579fce9b5ab5e1a00e2d30eb65b031ca))
+
 ## [0.10.0](https://github.com/byzeni/castellan/compare/v0.9.1...v0.10.0) (2026-12-29)
 
 
