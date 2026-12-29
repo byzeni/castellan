@@ -3,8 +3,8 @@
 import { type DefaultError, queryOptions, type UseMutationOptions } from '@tanstack/react-query';
 
 import { client } from '../client.gen';
-import { addDevice, addScript, addTarget, alerts, attacks, backup, builderTrials, changeTarget, check, checkScript, choices, connect, days, devices, findAccounts, findDevices, forgetDevice, game, installGame, listEmulators, log, login, openStore, type Options, packReport, pause, playNow, removeAccount, removeConfig, removeScript, removeTarget, replaceConfig, report, restore, saveAccount, saveConfig, saveDevice, saveScript, saveWhen, scriptTypes, session, settings, setUpEmulator, start, startEmulator, stop, stopEmulator, takeOver, trials, tryBuilderScript, tryScript, update, useConfig, version, works } from '../sdk.gen';
-import type { AddDeviceData, AddDeviceError, AddDeviceResponse, AddScriptData, AddScriptError, AddScriptResponse, AddTargetData, AddTargetError, AddTargetResponse, AlertsData, AlertsResponse, AttacksData, AttacksResponse, BackupData, BackupResponse, BuilderTrialsData, BuilderTrialsResponse, ChangeTargetData, ChangeTargetError, ChangeTargetResponse, CheckData, CheckError, CheckResponse, CheckScriptData, CheckScriptResponse, ChoicesData, ChoicesResponse, ConnectData, ConnectError, ConnectResponse, DaysData, DaysResponse, DevicesData, DevicesError, DevicesResponse, FindAccountsData, FindAccountsError, FindAccountsResponse, FindDevicesData, FindDevicesError, FindDevicesResponse, ForgetDeviceData, ForgetDeviceError, ForgetDeviceResponse, GameData, GameError, GameResponse, InstallGameData, InstallGameError, InstallGameResponse, ListEmulatorsData, ListEmulatorsError, ListEmulatorsResponse, LogData, LoginData, LoginError, LoginResponse, LogResponse, OpenStoreData, OpenStoreError, OpenStoreResponse, PackReportData, PackReportError, PackReportResponse, PauseData, PauseResponse, PlayNowData, PlayNowError, PlayNowResponse, RemoveAccountData, RemoveAccountError, RemoveAccountResponse, RemoveConfigData, RemoveConfigError, RemoveConfigResponse, RemoveScriptData, RemoveScriptError, RemoveScriptResponse, RemoveTargetData, RemoveTargetResponse, ReplaceConfigData, ReplaceConfigError, ReplaceConfigResponse, ReportData, ReportError, ReportResponse, RestoreData, RestoreError, RestoreResponse, SaveAccountData, SaveAccountError, SaveAccountResponse, SaveConfigData, SaveConfigError, SaveConfigResponse, SaveDeviceData, SaveDeviceError, SaveDeviceResponse, SaveScriptData, SaveScriptError, SaveScriptResponse, SaveWhenData, SaveWhenError, SaveWhenResponse, ScriptTypesData, ScriptTypesResponse, SessionData, SessionResponse, SettingsData, SettingsResponse, SetUpEmulatorData, SetUpEmulatorError, SetUpEmulatorResponse, StartData, StartEmulatorData, StartEmulatorError, StartEmulatorResponse, StartError, StartResponse, StopData, StopEmulatorData, StopEmulatorError, StopEmulatorResponse, StopResponse, TakeOverData, TakeOverError, TakeOverResponse, TrialsData, TrialsResponse, TryBuilderScriptData, TryBuilderScriptError, TryBuilderScriptResponse, TryScriptData, TryScriptError, TryScriptResponse, UpdateData, UpdateError, UpdateResponse, UseConfigData, UseConfigError, UseConfigResponse, VersionData, VersionResponse, WorksData, WorksResponse } from '../types.gen';
+import { addDevice, addScript, addTarget, alerts, attacks, backup, builderTrials, changeTarget, check, checkScript, choices, connect, days, devices, findAccounts, findDevices, forgetDevice, gains, game, installGame, listEmulators, log, login, openStore, type Options, packReport, pause, playNow, removeAccount, removeConfig, removeScript, removeTarget, replaceConfig, report, restore, saveAccount, saveConfig, saveDevice, saveScript, saveWhen, scriptTypes, session, settings, setUpEmulator, start, startEmulator, stop, stopEmulator, takeOver, times, trials, tryBuilderScript, tryScript, update, useConfig, version, works } from '../sdk.gen';
+import type { AddDeviceData, AddDeviceError, AddDeviceResponse, AddScriptData, AddScriptError, AddScriptResponse, AddTargetData, AddTargetError, AddTargetResponse, AlertsData, AlertsResponse, AttacksData, AttacksResponse, BackupData, BackupResponse, BuilderTrialsData, BuilderTrialsResponse, ChangeTargetData, ChangeTargetError, ChangeTargetResponse, CheckData, CheckError, CheckResponse, CheckScriptData, CheckScriptResponse, ChoicesData, ChoicesResponse, ConnectData, ConnectError, ConnectResponse, DaysData, DaysResponse, DevicesData, DevicesError, DevicesResponse, FindAccountsData, FindAccountsError, FindAccountsResponse, FindDevicesData, FindDevicesError, FindDevicesResponse, ForgetDeviceData, ForgetDeviceError, ForgetDeviceResponse, GainsData, GainsResponse, GameData, GameError, GameResponse, InstallGameData, InstallGameError, InstallGameResponse, ListEmulatorsData, ListEmulatorsError, ListEmulatorsResponse, LogData, LoginData, LoginError, LoginResponse, LogResponse, OpenStoreData, OpenStoreError, OpenStoreResponse, PackReportData, PackReportError, PackReportResponse, PauseData, PauseResponse, PlayNowData, PlayNowError, PlayNowResponse, RemoveAccountData, RemoveAccountError, RemoveAccountResponse, RemoveConfigData, RemoveConfigError, RemoveConfigResponse, RemoveScriptData, RemoveScriptError, RemoveScriptResponse, RemoveTargetData, RemoveTargetResponse, ReplaceConfigData, ReplaceConfigError, ReplaceConfigResponse, ReportData, ReportError, ReportResponse, RestoreData, RestoreError, RestoreResponse, SaveAccountData, SaveAccountError, SaveAccountResponse, SaveConfigData, SaveConfigError, SaveConfigResponse, SaveDeviceData, SaveDeviceError, SaveDeviceResponse, SaveScriptData, SaveScriptError, SaveScriptResponse, SaveWhenData, SaveWhenError, SaveWhenResponse, ScriptTypesData, ScriptTypesResponse, SessionData, SessionResponse, SettingsData, SettingsResponse, SetUpEmulatorData, SetUpEmulatorError, SetUpEmulatorResponse, StartData, StartEmulatorData, StartEmulatorError, StartEmulatorResponse, StartError, StartResponse, StopData, StopEmulatorData, StopEmulatorError, StopEmulatorResponse, StopResponse, TakeOverData, TakeOverError, TakeOverResponse, TimesData, TimesResponse, TrialsData, TrialsResponse, TryBuilderScriptData, TryBuilderScriptError, TryBuilderScriptResponse, TryScriptData, TryScriptError, TryScriptResponse, UpdateData, UpdateError, UpdateResponse, UseConfigData, UseConfigError, UseConfigResponse, VersionData, VersionResponse, WorksData, WorksResponse } from '../types.gen';
 
 /**
  * Forgets an account. A bot that plays it goes on with another one, or stops.
@@ -234,6 +234,24 @@ export const daysOptions = (options?: Options<DaysData>) => queryOptions<DaysRes
         return data;
     },
     queryKey: daysQueryKey(options)
+});
+
+export const gainsQueryKey = (options?: Options<GainsData>) => createQueryKey('gains', options);
+
+/**
+ * What attacks brought, by the hour or by the day, the oldest first.
+ */
+export const gainsOptions = (options?: Options<GainsData>) => queryOptions<GainsResponse, DefaultError, GainsResponse, ReturnType<typeof gainsQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await gains({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: gainsQueryKey(options)
 });
 
 export const backupQueryKey = (options?: Options<BackupData>) => createQueryKey('backup', options);
@@ -897,6 +915,25 @@ export const settingsOptions = (options?: Options<SettingsData>) => queryOptions
         return data;
     },
     queryKey: settingsQueryKey(options)
+});
+
+export const timesQueryKey = (options?: Options<TimesData>) => createQueryKey('times', options);
+
+/**
+ * When every device's bot played, and why not at other times, the oldest first. The first of each
+ * device says what went on when it begins.
+ */
+export const timesOptions = (options?: Options<TimesData>) => queryOptions<TimesResponse, DefaultError, TimesResponse, ReturnType<typeof timesQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await times({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: timesQueryKey(options)
 });
 
 export const worksQueryKey = (options?: Options<WorksData>) => createQueryKey('works', options);

@@ -5,6 +5,7 @@ import type { Event } from "./generated";
 import {
   attacksOptions,
   daysOptions,
+  gainsOptions,
   devicesOptions,
   logOptions,
   settingsOptions,
@@ -90,6 +91,7 @@ function apply(queries: QueryClient, event: Event) {
         (attacks) => attacks && [event.attack, ...attacks].slice(0, ATTACKS),
       );
       void queries.invalidateQueries({ queryKey: daysOptions().queryKey });
+      void queries.invalidateQueries({ queryKey: gainsOptions().queryKey });
       break;
     case "units":
       queries.setQueryData(unitsKey(event.serial), event.units);

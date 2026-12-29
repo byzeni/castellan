@@ -29,12 +29,15 @@ use crate::play::{Game, keep_playing};
 use crate::resume::Resume;
 use crate::revive::{self, Reviver};
 use crate::store::{Account, AtStart, Store, png};
+use crate::times::{Period, Times};
 use crate::works::{Kept, Works};
 
 type Error = Box<dyn std::error::Error + Send + Sync>;
 
 /// How long a device may take to show its screen.
 const LOOKS: Duration = Duration::from_secs(10);
+/// How often to note that the server runs.
+const BEAT: Duration = Duration::from_secs(60);
 /// How old a picture of the screen may be.
 const FRESH: Duration = Duration::from_secs(10);
 /// How long it waits after a crash. That doubles each time, up to half an hour.
@@ -61,6 +64,7 @@ pub(crate) struct Shared {
     events: broadcast::Sender<Event>,
     pub(crate) history: Arc<History>,
     pub(crate) works: Kept,
+    pub(crate) times: Times,
 }
 
 #[derive(Default)]
@@ -89,6 +93,7 @@ impl Fleet {
             events,
             history,
             works: Kept::open(folder.join("upgrades.json"))?,
+            times: Times::open(folder)?,
         };
         let problems = folder.join(PROBLEMS);
         let lines = log::start(&problems, shared.events.clone());
@@ -148,6 +153,19 @@ impl Fleet {
     /// What's upgraded in each village, by the accounts' ids.
     pub fn works(&self) -> BTreeMap<String, Vec<Works>> {
         self.shared.works.all()
+    }
+
+    /// When every device's bot played, and why not at other times.
+    pub fn times(&self, since: u64) -> Vec<Period> {
+        self.shared.times.since(since)
+    }
+
+    /// Notes again and again that the server runs. Without it nobody knows when it ended.
+    pub async fn beat(&self) {
+        loop {
+            tokio::time::sleep(BEAT).await;
+            self.shared.times.beat();
+        }
     }
 
     pub fn events(&self) -> broadcast::Receiver<Event> {
@@ -489,6 +507,7 @@ impl Shared {
         let mut bots = self.lock();
         let entry = bots.entry(serial.into()).or_default();
         let out = change(entry);
+        self.times.note(serial, &entry.bot);
         let (serial, bot) = (serial.into(), entry.bot.clone());
         // Sent while it's locked, so the order is right. Nobody may listen.
         let _ = self.events.send(Event::Bot { serial, bot });
@@ -542,6 +561,7 @@ impl Shared {
                     gained: attack.gained.into(),
                     damage: attack.damage,
                     seconds: attack.seconds,
+                    how: attack.how,
                 };
                 if let Err(e) = self.history.add(attack.clone()) {
                     warn!(serial, "Can't save the attack: {e}");

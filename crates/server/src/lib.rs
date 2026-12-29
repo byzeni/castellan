@@ -23,6 +23,7 @@ mod resume;
 mod revive;
 mod store;
 mod telegram;
+mod times;
 mod turns;
 mod ui;
 pub mod updates;
@@ -121,6 +122,8 @@ pub fn router(config: Config) -> Result<Router, Error> {
     });
     tokio::spawn(remote::listen(app.alerts.clone(), context));
     tokio::spawn(async move { updates.follow().await });
+    let fleet = app.fleet.clone();
+    tokio::spawn(async move { fleet.beat().await });
     app.fleet.resume();
     let (routes, _) = api::routes().split_for_parts();
     Ok(routes

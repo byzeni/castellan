@@ -84,6 +84,8 @@ export type Action = {
     kind: 'stop';
 };
 
+export type Activity = 'played' | 'idle' | 'rested' | 'paused' | 'stopped' | 'problem';
+
 export type Address = {
     /**
      * Like `127.0.0.1:5555`.
@@ -128,6 +130,10 @@ export type Attack = {
      */
     damage: number;
     gained: Loot;
+    /**
+     * What it was played with. Not known of older ones.
+     */
+    how: How;
     offered: Loot | null;
     seconds: number;
     serial: string;
@@ -709,6 +715,39 @@ export type Farming = {
 };
 
 /**
+ * What an account's attacks in one village brought within an hour or a day.
+ */
+export type Gains = {
+    account: string | null;
+    /**
+     * When it begins, in milliseconds since 1970.
+     */
+    at: number;
+    attacks: number;
+    /**
+     * Added up, in percent.
+     */
+    damage: number;
+    gained: Total;
+    /**
+     * What there was to take, and what of it was taken, only of attacks where both are known.
+     */
+    offered: Total;
+    /**
+     * The time from one attack to the next without longer breaks, and what those brought, gold
+     * and elixir together.
+     */
+    played: number;
+    played_loot: number;
+    /**
+     * How long they took.
+     */
+    seconds: number;
+    taken: Total;
+    village: Village;
+};
+
+/**
  * Whether a device has the game.
  */
 export type Game = {
@@ -736,6 +775,34 @@ export type Hours = {
     days: Array<Weekday>;
     from: number;
     to: number;
+};
+
+/**
+ * What an attack was played with, to compare later what does best.
+ */
+export type How = {
+    /**
+     * How many of each unit were there, by their names in the game's tables.
+     */
+    army: {
+        [key: string]: number;
+    };
+    /**
+     * The name of the rule the base fit.
+     */
+    rule: string | null;
+    /**
+     * The id of the script that played it.
+     */
+    script: string | null;
+    /**
+     * How many bases were skipped before it.
+     */
+    skipped: number | null;
+    /**
+     * Of the base.
+     */
+    town_hall: number | null;
 };
 
 export type Keep = {
@@ -928,6 +995,26 @@ export type Part = {
 };
 
 export type PartKind = 'hero' | 'troop' | 'siege' | 'spell';
+
+/**
+ * From when on a device's bot did something, until its next change.
+ */
+export type Period = {
+    /**
+     * Who played or was idle.
+     */
+    account: string | null;
+    /**
+     * In milliseconds since 1970.
+     */
+    at: number;
+    serial: string;
+    what: Activity;
+    /**
+     * Why, like "all storages are full".
+     */
+    why: string | null;
+};
 
 export type Phase = 'down' | 'move' | 'up';
 
@@ -1316,6 +1403,12 @@ export type Template = 'example' | 'electro_dragons' | 'bot' | 'night_witches';
 
 export type Text = {
     text: string;
+};
+
+export type Total = {
+    dark_elixir: number;
+    elixir: number;
+    gold: number;
 };
 
 /**
@@ -1751,6 +1844,28 @@ export type DaysResponses = {
 };
 
 export type DaysResponse = DaysResponses[keyof DaysResponses];
+
+export type GainsData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * In milliseconds since 1970.
+         */
+        since?: number;
+        /**
+         * By the day instead of the hour.
+         */
+        days?: boolean;
+    };
+    url: '/api/attacks/gains';
+};
+
+export type GainsResponses = {
+    200: Array<Gains>;
+};
+
+export type GainsResponse = GainsResponses[keyof GainsResponses];
 
 export type BackupData = {
     body?: never;
@@ -2479,6 +2594,28 @@ export type SettingsResponses = {
 };
 
 export type SettingsResponse = SettingsResponses[keyof SettingsResponses];
+
+export type TimesData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * In milliseconds since 1970.
+         */
+        since?: number;
+        /**
+         * By the day instead of the hour.
+         */
+        days?: boolean;
+    };
+    url: '/api/times';
+};
+
+export type TimesResponses = {
+    200: Array<Period>;
+};
+
+export type TimesResponse = TimesResponses[keyof TimesResponses];
 
 export type WorksData = {
     body?: never;

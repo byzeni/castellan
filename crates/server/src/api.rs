@@ -9,7 +9,7 @@ use std::time::{Duration, Instant};
 
 use axum::Json;
 use axum::body::Body;
-use axum::extract::{DefaultBodyLimit, Path, State as Shared, WebSocketUpgrade};
+use axum::extract::{DefaultBodyLimit, Path, Query, State as Shared, WebSocketUpgrade};
 use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::sse::{Event as Message, KeepAlive, Sse};
 use axum::response::{IntoResponse, Response};
@@ -28,17 +28,18 @@ use tokio::runtime::Handle;
 use tokio_stream::wrappers::BroadcastStream;
 use tokio_stream::{Stream, StreamExt};
 use tracing::warn;
-use utoipa::{OpenApi, ToSchema};
+use utoipa::{IntoParams, OpenApi, ToSchema};
 use utoipa_axum::router::OpenApiRouter;
 use utoipa_axum::routes;
 
 use crate::alerts::{self, Change, Shown, Target, When};
 use crate::fleet::BUSY;
-use crate::history::{Attack, Day, Loot};
+use crate::history::{Attack, Day, Gains, Loot};
 use crate::log::Level;
 use crate::older;
 use crate::problems::{Chosen, Packed, Report};
 use crate::store::{self, Backup, Named, Options, Refused, Script, Settings, Setup, Use};
+use crate::times::Period;
 use crate::updates::Version;
 use crate::works::Works;
 use crate::{App, live, revive};
@@ -63,6 +64,8 @@ pub(crate) fn routes() -> OpenApiRouter<Arc<App>> {
         .routes(routes!(log))
         .routes(routes!(attacks))
         .routes(routes!(days))
+        .routes(routes!(gains))
+        .routes(routes!(times))
         .routes(routes!(works))
         .routes(routes!(alerts, save_when))
         .routes(routes!(add_target))
@@ -355,6 +358,30 @@ async fn log(Shared(app): Shared<Arc<App>>, Path(serial): Path<String>) -> Json<
 #[utoipa::path(get, path = "/api/attacks/days", responses((status = 200, body = Vec<Day>)))]
 async fn days(Shared(app): Shared<Arc<App>>) -> Json<Vec<Day>> {
     Json(app.history.days())
+}
+
+#[derive(Deserialize, IntoParams)]
+#[into_params(parameter_in = Query)]
+pub struct Since {
+    /// In milliseconds since 1970.
+    #[serde(default)]
+    pub since: u64,
+    /// By the day instead of the hour.
+    #[serde(default)]
+    pub days: bool,
+}
+
+/// What attacks brought, by the hour or by the day, the oldest first.
+#[utoipa::path(get, path = "/api/attacks/gains", params(Since), responses((status = 200, body = Vec<Gains>)))]
+async fn gains(Shared(app): Shared<Arc<App>>, Query(ask): Query<Since>) -> Json<Vec<Gains>> {
+    Json(app.history.gains(ask.since, ask.days))
+}
+
+/// When every device's bot played, and why not at other times, the oldest first. The first of each
+/// device says what went on when it begins.
+#[utoipa::path(get, path = "/api/times", params(Since), responses((status = 200, body = Vec<Period>)))]
+async fn times(Shared(app): Shared<Arc<App>>, Query(ask): Query<Since>) -> Json<Vec<Period>> {
+    Json(app.fleet.times(ask.since))
 }
 
 /// What's upgraded in each home village, by the accounts' ids.

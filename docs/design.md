@@ -212,7 +212,8 @@ Nothing on a page moves when a status changes: a status always has its line, and
 | What | Stored as |
 | --- | --- |
 | Devices, accounts, their settings, and scripts | `settings.json` |
-| Attacks | `attacks.jsonl`, one line each, the last 1,000 at hand |
+| Attacks | `attacks.jsonl`, one line each with rule, script, army and skipped bases. The last 1,000 are at hand, and all of them summed up by the hour |
+| When each bot played, and why not | `times.jsonl`, one line for each change. `alive` is touched every minute, so it's known when the server ended |
 | Alert targets, the key for logins | files only the user can read |
 
 ## What's needed to run

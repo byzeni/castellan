@@ -1,5 +1,7 @@
 //! What the bot tells about itself while it plays.
 
+use std::collections::BTreeMap;
+
 use coc_game::Frame;
 use coc_vision::{Loot, Stored};
 use serde::{Deserialize, Serialize};
@@ -39,8 +41,28 @@ pub enum Village {
     Builder,
 }
 
+/// What an attack was played with, to compare later what does best.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+#[serde(default)]
+pub struct How {
+    /// The name of the rule the base fit.
+    #[schema(required)]
+    pub rule: Option<String>,
+    /// The id of the script that played it.
+    #[schema(required)]
+    pub script: Option<String>,
+    /// How many of each unit were there, by their names in the game's tables.
+    pub army: BTreeMap<String, u32>,
+    /// Of the base.
+    #[schema(required)]
+    pub town_hall: Option<u32>,
+    /// How many bases were skipped before it.
+    #[schema(required)]
+    pub skipped: Option<u32>,
+}
+
 /// An attack that's over.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Attack {
     pub village: Village,
     /// The Builder Base doesn't tell.
@@ -49,6 +71,7 @@ pub struct Attack {
     /// In percent, up to 200 in the Builder Base.
     pub damage: u32,
     pub seconds: u32,
+    pub how: How,
 }
 
 /// A unit in a battle that a script plays, as far as the bot knows.

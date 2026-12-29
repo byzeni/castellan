@@ -170,10 +170,12 @@ impl Farm {
                             chosen = Some(((*rule).clone(), loot));
                             self.choose_view(rule, base, since).await?
                         }
-                        && let Some(attack) = self.attack(settings, rule, loot, &base).await?
+                        && let Some(mut attack) = self.attack(settings, rule, loot, &base).await?
                     {
+                        attack.how.town_hall = scouted.town_hall;
+                        attack.how.skipped = Some(self.screen.notes.skipped);
                         self.screen.notes.skipped = 0;
-                        self.screen.report(Event::Attacked(attack));
+                        self.screen.report(Event::Attacked(attack.clone()));
                         self.screen.home().await?;
                         return Ok(Some(attack));
                     }
@@ -256,8 +258,8 @@ impl Farm {
             self.screen.pause(0.8, 1.4).await;
         };
         let attack = self.attack(settings, rule, loot, &base).await?;
-        if let Some(attack) = attack {
-            self.screen.report(Event::Attacked(attack));
+        if let Some(attack) = &attack {
+            self.screen.report(Event::Attacked(attack.clone()));
             self.screen.home().await?;
         }
         Ok(attack)

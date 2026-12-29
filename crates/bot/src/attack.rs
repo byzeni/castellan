@@ -30,7 +30,7 @@ use crate::attack::sight::Sight;
 
 use crate::config::{Abilities, Farming, Goal, Rule, WARDEN};
 use crate::record::Recording;
-use crate::report::{Attack, Doing};
+use crate::report::{Attack, Doing, How};
 
 /// How often to look whether all units landed, and place the rest.
 const ROUNDS: usize = 3;
@@ -53,6 +53,11 @@ impl Farm {
         self.sight = None;
         let mut bar = Bar::read(&mut self.screen).await?;
         bar.take_siege(&mut self.screen).await?;
+        let mut how = How {
+            rule: Some(rule.name.clone()),
+            army: bar.army(),
+            ..How::default()
+        };
         let script = rule.script.as_ref();
         if let Some(script) = script.and_then(|id| self.scripts.get(id)).cloned() {
             info!("Attacking with a script");
@@ -63,7 +68,8 @@ impl Farm {
                 let done = self.see_through(start, &rule.end, (offered, seen), base, support);
                 let done = done.await;
                 self.recording = None;
-                return done.map(Some);
+                how.script.clone_from(&rule.script);
+                return done.map(|attack| Some(Attack { how, ..attack }));
             }
             // Better than giving up a battle.
             warn!("The script placed nothing, attacking without it");
@@ -130,7 +136,7 @@ impl Farm {
             .await;
         self.recording = None;
         self.stop_seeing();
-        done.map(Some)
+        done.map(|attack| Some(Attack { how, ..attack }))
     }
 
     /// Places every unit at its parts of the waves, and returns the heroes, also those that

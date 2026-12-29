@@ -1,6 +1,7 @@
 //! The bar with the army during an attack. A big army doesn't fit on the
 //! screen, so the bar is dragged to see and use all of it.
 
+use std::collections::BTreeMap;
 use std::time::{Duration, Instant};
 
 use coc_device::Error;
@@ -64,6 +65,17 @@ impl Bar {
                 None => bar.rewind(screen).await?,
             }
         }
+    }
+
+    /// How many there are of each unit whose picture is known.
+    pub fn army(&self) -> BTreeMap<String, u32> {
+        let mut army = BTreeMap::new();
+        for slot in &self.slots {
+            if let Some(name) = &slot.name {
+                *army.entry(name.clone()).or_default() += slot.count.unwrap_or(1);
+            }
+        }
+        army
     }
 
     /// Adds the cards that are whole and weren't seen before.

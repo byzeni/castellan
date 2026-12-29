@@ -21,7 +21,7 @@ use crate::attack::farm::Farm;
 use crate::attack::on_screen;
 use crate::attack::support::{self, Moment};
 use crate::config::{Ability, End, Goal, WARDEN};
-use crate::report::{Attack, Village};
+use crate::report::{Attack, How, Village};
 use crate::screen::Look;
 use crate::screen::view::View;
 
@@ -188,6 +188,7 @@ impl Farm {
                         gained: loot,
                         damage,
                         seconds,
+                        how: How::default(),
                     });
                 }
                 View::Battle => {

@@ -20,7 +20,7 @@ use tracing::{info, warn};
 use crate::chores::Still;
 use crate::chores::upgrading::Wanted;
 use crate::config::Builder;
-use crate::report::{Doing, Event, Village};
+use crate::report::{Doing, Event, How, Village};
 use crate::screen::Screen;
 use crate::screen::view::View;
 
@@ -140,7 +140,11 @@ impl Screen {
             if let Some(army) = &settings.army {
                 self.set_builder_army(army).await?;
             }
-            self.builder_battle(script).await?;
+            let how = How {
+                script: script.and(settings.script.clone()),
+                ..How::default()
+            };
+            self.builder_battle(script, how).await?;
             battles += 1;
         }
         Ok(battles)

@@ -752,6 +752,7 @@ mod tests {
             },
             damage: 50,
             seconds: 60,
+            how: Default::default(),
         }
     }
 

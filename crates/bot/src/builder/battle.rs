@@ -1,6 +1,7 @@
 //! A battle in the Builder Base: two villages one after the other, with what's left of the
 //! same troops.
 
+use std::collections::BTreeMap;
 use std::time::{Duration, Instant};
 
 use coc_device::Error;
@@ -14,7 +15,7 @@ use crate::attack::farm::{LEAST, SIDE};
 use crate::builder::landing::{self, Ground, Landing};
 use crate::known::Ability;
 use crate::record::{self, Recording};
-use crate::report::{Attack, Doing, Event, Village};
+use crate::report::{Attack, Doing, Event, How, Village};
 use crate::screen::Screen;
 use crate::screen::view::View;
 
@@ -73,6 +74,8 @@ struct Fight<'a> {
     camps: Vec<Camp>,
     /// How often camps were ready in a row.
     lasts: usize,
+    /// Who fights, with the hero.
+    army: BTreeMap<String, u32>,
     /// Of the village that's attacked, for developing.
     recording: Option<Recording>,
 }
@@ -87,6 +90,7 @@ impl<'a> Fight<'a> {
             spots: Vec::new(),
             camps: Vec::new(),
             lasts: 0,
+            army: BTreeMap::new(),
             recording: None,
         }
     }
@@ -95,7 +99,11 @@ impl<'a> Fight<'a> {
 impl Screen {
     /// Plays one battle, both villages of it. If a script plays, the bot only does what it
     /// leaves.
-    pub(crate) async fn builder_battle(&mut self, script: Option<&str>) -> Result<(), Error> {
+    pub(crate) async fn builder_battle(
+        &mut self,
+        script: Option<&str>,
+        mut how: How,
+    ) -> Result<(), Error> {
         self.doing(Doing::Attacking);
         let start = Instant::now();
         let (mut fought, mut told) = (false, false);
@@ -117,7 +125,8 @@ impl Screen {
                 View::Result if told => self.go(&look, Word::Return).await?,
                 View::Result => {
                     told = true;
-                    self.tell_outcome(start.elapsed()).await?;
+                    how.army = std::mem::take(&mut fight.army);
+                    self.tell_outcome(start.elapsed(), how.clone()).await?;
                     self.go(&look, Word::Return).await?;
                 }
                 View::Battle | View::Unknown => {
@@ -142,7 +151,7 @@ impl Screen {
     }
 
     /// Reads the result and reports it.
-    async fn tell_outcome(&mut self, time: Duration) -> Result<(), Error> {
+    async fn tell_outcome(&mut self, time: Duration, how: How) -> Result<(), Error> {
         // The numbers count up.
         self.pause(2.5, 4.0).await;
         let frame = self.device.frame().await?;
@@ -163,6 +172,7 @@ impl Screen {
             gained,
             damage,
             seconds,
+            how,
         }));
         Ok(())
     }
@@ -196,6 +206,15 @@ impl Screen {
                 || fight.village == 1 && are_back(cards, &fight.camps, SAME * self.height());
             fight.village += u32::from(new);
             let own = *fight.own.get_or_insert(cards.len());
+            if fight.army.is_empty() {
+                for card in cards {
+                    let name = self.known.units.builder_name(frame, card.at.0);
+                    if let Some(name) = name {
+                        let count = builder::left_on(frame, &self.known.lettering, card.at.0);
+                        *fight.army.entry(name.into()).or_default() += count;
+                    }
+                }
+            }
             if let (Some(ground), true) = (&ground, new) {
                 let device = &self.device;
                 fight.recording = Recording::of("builder", device, ground.told()).await;
