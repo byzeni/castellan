@@ -131,9 +131,12 @@ impl Screen {
         if started.iter().any(|offer| offer.new) {
             self.notes.upgrades.forget_refused();
         }
-        if !started.is_empty() {
+        // Walls are done at once, so there's nothing running to read or to help with.
+        if started.iter().any(|offer| offer.name != WALL) {
             self.notes.hurry(Chore::Works);
             self.notes.hurry(Chore::Helpers);
+        }
+        if !started.is_empty() {
             // There's room for them now.
             for rewards in std::mem::take(&mut self.notes.upgrades.waiting) {
                 self.notes.hurry(Chore::Rewards(rewards));
