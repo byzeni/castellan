@@ -13,10 +13,10 @@ use crate::{Device, Error, Result, Turn};
 /// Android's own recorder stops after three minutes at the latest.
 const SECONDS: u32 = 180;
 const BITS: u32 = 4_000_000;
-/// A picture has no mark at its end. If nothing follows for this long, that
-/// was it. A busy device sends large ones with gaps, and one that's cut in the
-/// middle spoils all pictures until the next key.
-const REST: Duration = Duration::from_millis(35);
+/// A picture has no mark at its end, only the next one's start. If nothing follows for this long,
+/// that was it. Busy devices pause in the middle of large ones, 44 ms were seen, and browsers give
+/// up on a video with a picture that's cut. While something moves the next one comes earlier.
+const REST: Duration = Duration::from_millis(300);
 
 /// H.264 from Android's own recorder.
 pub struct Video {
@@ -261,6 +261,30 @@ mod tests {
             let units: Vec<_> = std::iter::from_fn(|| splitter.next()).collect();
             assert_eq!(units, expected, "in parts of {size}");
         }
+    }
+
+    #[tokio::test]
+    async fn a_pause_inside_of_a_picture_doesnt_cut_it() {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let stream = TcpStream::connect(listener.local_addr().unwrap()).await;
+        let (mut device, _) = listener.accept().await.unwrap();
+        let mut video = Video {
+            stream: stream.unwrap(),
+            splitter: Splitter::default(),
+            whole: false,
+        };
+        // Nothing follows the picture, so it also has to come without a next one.
+        let sends = async {
+            device.write_all(&[0, 0, 0, 1, 0x65, 1]).await.unwrap();
+            tokio::time::sleep(Duration::from_millis(100)).await;
+            device.write_all(&[2, 3]).await.unwrap();
+        };
+        let (unit, ()) = tokio::join!(video.next(), sends);
+        let picture = Unit::Picture {
+            data: vec![0x65, 1, 2, 3],
+            key: true,
+        };
+        assert_eq!(unit.unwrap(), Some(picture));
     }
 
     #[test]
