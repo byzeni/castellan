@@ -20,6 +20,7 @@ import { Compare } from "./compare";
 import { List, type Order, when } from "./list";
 import { Summary } from "./summary";
 import { add, grouped, left, perHour, single, type Sums, taken } from "./sums";
+import { Timeline } from "./timeline";
 
 type Time = "last" | "today" | "week" | "month" | "all";
 
@@ -184,6 +185,11 @@ export function AttacksPage() {
           )}
         </Loot>
       </div>
+      <Timeline
+        from={time === "last" ? (own[Math.min(LAST, own.length) - 1]?.[0].at ?? midnight(0)) : from}
+        whole={time === "today"}
+        account={account === ALL ? null : account}
+      />
       <Compare
         attacks={those}
         accounts={[...byAccount].flatMap(([id, all]) => (id ? [{ id, sums: add(all) }] : []))}

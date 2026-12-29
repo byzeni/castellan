@@ -378,7 +378,7 @@ async fn gains(Shared(app): Shared<Arc<App>>, Query(ask): Query<Since>) -> Json<
 }
 
 /// When every device's bot played, and why not at other times, the oldest first. The first of each
-/// device says what went on when it begins.
+/// device says what went on when it begins. Moments are left out.
 #[utoipa::path(get, path = "/api/times", params(Since), responses((status = 200, body = Vec<Period>)))]
 async fn times(Shared(app): Shared<Arc<App>>, Query(ask): Query<Since>) -> Json<Vec<Period>> {
     Json(app.fleet.times(ask.since))

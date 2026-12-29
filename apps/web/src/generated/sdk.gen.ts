@@ -392,7 +392,7 @@ export const settings = <ThrowOnError extends boolean = false>(options?: Options
 
 /**
  * When every device's bot played, and why not at other times, the oldest first. The first of each
- * device says what went on when it begins.
+ * device says what went on when it begins. Moments are left out.
  */
 export const times = <ThrowOnError extends boolean = false>(options?: Options<TimesData, ThrowOnError>): RequestResult<TimesResponses, unknown, ThrowOnError> => (options?.client ?? client).get<TimesResponses, unknown, ThrowOnError>({ url: '/api/times', ...options });
 

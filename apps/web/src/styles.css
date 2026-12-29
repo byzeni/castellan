@@ -27,6 +27,8 @@
   --color-elixir: #a63bbd;
   --color-dark: #4a3f63;
   --color-danger: #b93a26;
+  /* Nothing to do for the bot. */
+  --color-idle: #2f74ad;
 
   --animate-late: late 0.2s 0.3s backwards;
   @keyframes late {
@@ -61,6 +63,7 @@
     --color-elixir: #c868dd;
     --color-dark: #9d8fc0;
     --color-danger: #ee7a64;
+    --color-idle: #5b9fd6;
   }
 }
 

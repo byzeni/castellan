@@ -921,7 +921,7 @@ export const timesQueryKey = (options?: Options<TimesData>) => createQueryKey('t
 
 /**
  * When every device's bot played, and why not at other times, the oldest first. The first of each
- * device says what went on when it begins.
+ * device says what went on when it begins. Moments are left out.
  */
 export const timesOptions = (options?: Options<TimesData>) => queryOptions<TimesResponse, DefaultError, TimesResponse, ReturnType<typeof timesQueryKey>>({
     queryFn: async ({ queryKey, signal }) => {

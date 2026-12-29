@@ -17,6 +17,8 @@ use crate::fleet::now;
 
 /// How long changes are kept at hand, in milliseconds. The file has all of them.
 const KEPT: u64 = 60 * 24 * 60 * 60 * 1000;
+/// What took less than this isn't told, like the rest after an attack, in milliseconds.
+const SHORT: u64 = 60 * 1000;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 #[serde(rename_all = "snake_case")]
@@ -54,6 +56,8 @@ impl Period {
         let waits = || bot.waits.get(bot.account.as_ref()?).cloned();
         let (what, why) = match bot.state {
             State::Starting | State::Looking => return None,
+            // Not known yet whose turn it is.
+            State::Playing if bot.account.is_none() => return None,
             State::Playing if bot.doing == Some(Doing::Resting) => (Activity::Idle, waits()),
             State::Playing => (Activity::Played, None),
             State::Resting => (Activity::Rested, None),
@@ -175,12 +179,37 @@ impl Times {
         let mut all: Vec<Period> = before.into_values().cloned().collect();
         all.sort_by_key(|change| change.at);
         all.extend(after);
-        all
+        without_short(all)
     }
 
     fn lock(&self) -> MutexGuard<'_, Kept> {
         self.kept.lock().unwrap_or_else(|e| e.into_inner())
     }
+}
+
+/// Only what went on for a while. What's left out counts as what went on before it.
+fn without_short(changes: Vec<Period>) -> Vec<Period> {
+    let mut next = HashMap::new();
+    let mut lasted: Vec<bool> = changes
+        .iter()
+        .rev()
+        .map(|change| {
+            let end = next.insert(&change.serial, change.at);
+            end.is_none_or(|end| end - change.at.min(end) >= SHORT)
+        })
+        .collect();
+    lasted.reverse();
+    let mut last: HashMap<String, Period> = HashMap::new();
+    let mut out = Vec::new();
+    for (change, lasted) in changes.into_iter().zip(lasted) {
+        let before = last.get(&change.serial);
+        if before.is_some_and(|before| !lasted || before.is_same(&change)) {
+            continue;
+        }
+        last.insert(change.serial.clone(), change.clone());
+        out.push(change);
+    }
+    out
 }
 
 impl Kept {
@@ -198,6 +227,40 @@ mod tests {
     use super::*;
 
     #[test]
+    fn leaves_out_what_was_short() {
+        let change = |minute: f64, serial: &str, what| Period {
+            at: (minute * 60_000.0) as u64,
+            serial: serial.into(),
+            account: None,
+            what,
+            why: None,
+        };
+        let told = without_short(vec![
+            change(0.0, "a", Activity::Played),
+            change(1.0, "b", Activity::Played),
+            change(4.0, "a", Activity::Idle),
+            change(4.1, "a", Activity::Played),
+            change(8.0, "a", Activity::Idle),
+            change(8.5, "b", Activity::Stopped),
+            change(13.0, "a", Activity::Played),
+            change(13.2, "a", Activity::Idle),
+        ]);
+        let told: Vec<_> = told
+            .iter()
+            .map(|one| (one.at / 1000, &*one.serial, one.what))
+            .collect();
+        assert_eq!(
+            told,
+            [
+                (0, "a", Activity::Played),
+                (60, "b", Activity::Played),
+                (480, "a", Activity::Idle),
+                (510, "b", Activity::Stopped),
+            ]
+        );
+    }
+
+    #[test]
     fn tells_when_it_played_and_that_it_ended_with_the_server() {
         let folder = std::env::temp_dir().join(format!("coc-times-{}", std::process::id()));
         std::fs::create_dir_all(&folder).unwrap();
@@ -211,12 +274,15 @@ mod tests {
         let times = Times::open(&folder).unwrap();
         times.note("a", &bot(State::Stopped, None));
         times.note("a", &bot(State::Starting, None));
+        let mut unknown = bot(State::Playing, None);
+        unknown.account = None;
+        times.note("a", &unknown);
         times.note("a", &bot(State::Playing, Some(Doing::Searching)));
         times.note("a", &bot(State::Playing, Some(Doing::Attacking)));
         times.note("a", &bot(State::Playing, Some(Doing::Resting)));
         drop(times);
         let times = Times::open(&folder).unwrap();
-        let all = times.since(0);
+        let all = times.lock().changes.clone();
         let what: Vec<_> = all.iter().map(|one| one.what).collect();
         assert_eq!(what, [Activity::Played, Activity::Idle, Activity::Stopped]);
         assert_eq!(all[1].why.as_deref(), Some("all storages are full"));
