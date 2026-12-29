@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.9.0](https://github.com/byzeni/castellan/compare/v0.8.0...v0.9.0) (2026-12-29)
+
+
+### Features
+
+* a ready attack with Night Witches for the Builder Base ([529a77a](https://github.com/byzeni/castellan/commit/529a77a3a0e3d05648af929632e4f49be10877b7))
+* walls can leave more in the storages than other upgrades ([bd9cae9](https://github.com/byzeni/castellan/commit/bd9cae951d0a0e7c3daa1628bf3b49ea1ebb25a6))
+
+
+### Bug Fixes
+
+* troops land faster in the Builder Base, and the video shows where they are ([1cc7f42](https://github.com/byzeni/castellan/commit/1cc7f425c0dc14bb4813de8003402f60c689ed88))
+* troops land without needless waits ([72bc2fa](https://github.com/byzeni/castellan/commit/72bc2faf7b902f9f21bbdbd9d350d36ece4ef579))
+
 ## [0.8.0](https://github.com/byzeni/castellan/compare/v0.7.1...v0.8.0) (2026-12-29)
 
 
