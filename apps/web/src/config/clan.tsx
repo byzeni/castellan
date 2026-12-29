@@ -50,7 +50,7 @@ export function Clan({ config: { farming, capital }, choices, save }: SectionPro
           <Choice
             value={donate.give}
             options={GIVE}
-            onChange={(give) => set({ donate: { ...donate, give: give as Give } })}
+            onChange={(give) => set({ donate: { ...donate, give } })}
           />
         </Row>
         {(donate.give === "only" || donate.give === "except") && (
@@ -80,7 +80,7 @@ export function Clan({ config: { farming, capital }, choices, save }: SectionPro
             value={capital.craft ?? "off"}
             options={CRAFT}
             onChange={(craft) =>
-              save({ capital: { ...capital, craft: craft === "off" ? null : (craft as Craft) } })
+              save({ capital: { ...capital, craft: craft === "off" ? null : craft } })
             }
           />
         </Row>
