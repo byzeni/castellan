@@ -10,7 +10,7 @@ use coc_vision::screens::battle;
 use coc_vision::screens::cards::Kind;
 use coc_vision::{Base, Loot};
 use serde_json::{Map, Value, json};
-use tracing::{info, warn};
+use tracing::{debug, info, warn};
 
 use crate::attack::aim::{self, Busy};
 use crate::attack::bar::{Bar, Slot};
@@ -43,6 +43,9 @@ struct Fight<'a> {
     bar: Bar,
     /// How many of each slot are left.
     left: Vec<u32>,
+    /// Slots of spells that were just cast, and how many there were before. The next look tells
+    /// whether they landed.
+    cast: Vec<(usize, u32)>,
     damage: u32,
     standing: Vec<Building>,
     heroes: Vec<Hero>,
@@ -102,6 +105,7 @@ impl Farm {
             base,
             left: bar.slots.iter().map(|s| s.count.unwrap_or(1)).collect(),
             bar,
+            cast: Vec::new(),
             damage: 0,
             standing: base.buildings.clone(),
             heroes: Vec::new(),
@@ -355,14 +359,20 @@ impl Farm {
         if fight.bar.pick(&mut self.screen, &unit).await? {
             let at: Vec<(f64, f64)> = at.iter().map(|at| (at.x, at.y)).collect();
             self.screen.taps(&on_screen(fight.base, &at)).await?;
-            if unit.kind == Kind::Spell {
-                self.note("spell", &unit, &at);
-            } else {
-                self.placed(&unit, &at);
-            }
-            // What didn't land is still there. The number takes a moment to change.
             let before = fight.left[slot];
             fight.left[slot] = before.saturating_sub(at.len() as u32);
+            if unit.kind == Kind::Spell {
+                self.note("spell", &unit, &at);
+                debug!("Cast {}", named(&unit));
+                // Others are waiting for the next one, so nobody waits for the number to change.
+                fight.cast.push((slot, before));
+                fight.placed = true;
+                fight.first.get_or_insert_with(Instant::now);
+                self.screen.pause(0.1, 0.2).await;
+                return Ok(at.len() as u32);
+            }
+            self.placed(&unit, &at);
+            // What didn't land is still there. The number takes a moment to change.
             for _ in 0..3 {
                 self.screen.pause(0.3, 0.5).await;
                 let count = fight.bar.count(&mut self.screen, &unit).await?;
@@ -408,6 +418,15 @@ impl Farm {
         fight.looked = Instant::now();
         if fight.over {
             return Ok(());
+        }
+        for (slot, before) in std::mem::take(&mut fight.cast) {
+            let unit = &fight.bar.slots[slot].clone();
+            if let Some(count) = fight.bar.count_in(&self.screen, frame, unit) {
+                fight.left[slot] = count;
+                if count >= before {
+                    refused(&format!("{} didn't land", named(unit)));
+                }
+            }
         }
         let read = battle::damage(&self.screen.known.scene(frame));
         fight.damage = read.unwrap_or(fight.damage);

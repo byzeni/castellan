@@ -10,6 +10,7 @@ use coc_vision::Base;
 use coc_vision::models::fighters::Finds;
 use coc_vision::pixels::motion::Before;
 use coc_vision::screens::cards::{CASTLE, Kind};
+use tracing::debug;
 
 use crate::attack::bar::{Bar, Slot};
 use crate::attack::farm::Farm;
@@ -20,6 +21,10 @@ use crate::report::{Event, Spot};
 
 /// Taps of one group follow each other after about this long.
 const TAPS: Duration = Duration::from_millis(200);
+/// How far pictures are apart, so they show what moves.
+const APART: Duration = Duration::from_millis(250);
+/// A picture that's older doesn't tell any more what moves now.
+const OLD: Duration = Duration::from_millis(900);
 
 pub struct Sight {
     since: Instant,
@@ -28,6 +33,8 @@ pub struct Sight {
     /// Follows every unit with a model, which takes more time.
     follow: Option<Follow>,
     pub field: Field,
+    /// The last picture, and when it was taken.
+    last: Option<(Duration, Frame)>,
 }
 
 impl Sight {
@@ -44,6 +51,7 @@ impl Sight {
             track: Before::new(calm, &base.hud).map(|before| Track::new(before, [])),
             follow,
             field: Field::default(),
+            last: None,
         }
     }
 
@@ -130,28 +138,44 @@ type Finding = Result<(), Box<dyn std::error::Error + Send + Sync>>;
 
 impl Farm {
     /// Takes some pictures and finds the units in the last one. The others show what moves,
-    /// half a second is best.
+    /// half a second is best. The first one can be from the look before.
     pub(crate) async fn see(&mut self, base: &Base, bar: &Bar) -> Result<Vec<Frame>, Error> {
-        let mut frames: Vec<Frame> = Vec::new();
-        let mut now = Duration::ZERO;
-        for _ in 0..3 {
+        let start = Instant::now();
+        let clock = self.sight.as_ref().map_or(start, |sight| sight.since);
+        let last = self.sight.as_mut().and_then(|sight| sight.last.take());
+        let last = last.filter(|(at, _)| clock.elapsed().saturating_sub(*at) < OLD);
+        let mut now = last.as_ref().map_or(Duration::ZERO, |(at, _)| *at);
+        let mut frames: Vec<Frame> = last.into_iter().map(|(_, frame)| frame).collect();
+        let known = frames.len();
+        while frames.len() < 3 {
             if let (Some(sight), Some(frame)) = (&mut self.sight, frames.last())
                 && let Some(follow) = &mut sight.follow
+                && frames.len() > known
             {
                 follow.glance(frame, now);
             }
-            now = self
-                .sight
-                .as_ref()
-                .map_or(now, |sight| sight.since.elapsed());
-            frames.extend(self.screen.frames(1).await?);
+            if !frames.is_empty() {
+                let since = clock.elapsed().saturating_sub(now);
+                tokio::time::sleep(APART.saturating_sub(since)).await;
+            }
+            now = clock.elapsed();
+            frames.push(self.screen.device.frame().await?);
+        }
+        if let (Some(sight), Some(frame)) = (&mut self.sight, frames.last()) {
+            sight.last = Some((now, frame.clone()));
         }
         if let (Some(sight), Some(frame)) = (&mut self.sight, frames.last())
             && sight.finds_units()
         {
+            let pictures = start.elapsed();
             let found = sight.find(&mut self.screen.known, bar, frame, now);
             found.map_err(|e| Error::Odd(format!("can't find units: {e}")))?;
             let spots = spots(&sight.field.units, &base.grid, (frame.width, frame.height));
+            let units = start.elapsed().saturating_sub(pictures);
+            debug!(
+                "Found {} units in {units:.1?}, after {pictures:.1?} for pictures",
+                spots.len()
+            );
             self.screen.report(Event::Units(spots));
         }
         Ok(frames)

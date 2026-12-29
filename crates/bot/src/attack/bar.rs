@@ -125,7 +125,8 @@ impl Bar {
         };
         let start = Instant::now();
         let left = loop {
-            if let Some(left) = self.bring(screen, &castle).await? {
+            let moved = self.follow(screen).await?;
+            if let Some(left) = self.bring(screen, &castle, moved).await? {
                 break left;
             }
             if start.elapsed() > OPENS {
@@ -210,7 +211,8 @@ impl Bar {
     pub async fn use_ability(&mut self, screen: &mut Screen, slot: &Slot) -> Result<bool, Error> {
         let start = Instant::now();
         while start.elapsed() < Duration::from_secs(10) {
-            if self.tap(screen, slot).await? {
+            let moved = self.follow(screen).await?;
+            if self.tap(screen, slot, moved).await? {
                 return Ok(true);
             }
         }
@@ -218,8 +220,8 @@ impl Bar {
     }
 
     /// Taps a unit's card. `false` if it wasn't in view yet, but may be now.
-    async fn tap(&mut self, screen: &mut Screen, slot: &Slot) -> Result<bool, Error> {
-        let Some(left) = self.bring(screen, slot).await? else {
+    async fn tap(&mut self, screen: &mut Screen, slot: &Slot, moved: i32) -> Result<bool, Error> {
+        let Some(left) = self.bring(screen, slot, moved).await? else {
             return Ok(false);
         };
         let shown = Card {
@@ -232,12 +234,20 @@ impl Bar {
         Ok(true)
     }
 
-    /// The left edge of a unit's card. `None` if it wasn't in view yet, but may be now.
-    async fn bring(&mut self, screen: &mut Screen, slot: &Slot) -> Result<Option<usize>, Error> {
+    /// The left edge of a unit's card. `None` if it wasn't in view yet, but may be now. `moved` is
+    /// how far the bar did at the last look.
+    async fn bring(
+        &mut self,
+        screen: &mut Screen,
+        slot: &Slot,
+        mut moved: i32,
+    ) -> Result<Option<usize>, Error> {
         let card = (cards::WIDTH * screen.unit()) as i32;
         let width = self.frame.width as i32;
         // Tapping a bar that's still rolling would only stop it.
-        while self.follow(screen).await?.abs() > 2 {}
+        while moved.abs() > 2 {
+            moved = self.follow(screen).await?;
+        }
         let left = slot.left - self.pushed;
         if left < 0 || left + card > width {
             if self.drag(screen, left - width / 2).await?.is_none() {
@@ -257,19 +267,20 @@ impl Bar {
     /// possible, like when it's used up.
     pub async fn pick(&mut self, screen: &mut Screen, slot: &Slot) -> Result<bool, Error> {
         let start = Instant::now();
-        // It can still be from the last time.
-        self.follow(screen).await?;
+        let mut moved = self.follow(screen).await?;
         while start.elapsed() < Duration::from_secs(8) {
+            // It can still be from the last time.
             if self.is_picked(slot) {
                 return Ok(true);
             }
-            if !self.tap(screen, slot).await? {
+            if !self.tap(screen, slot, moved).await? {
+                moved = self.follow(screen).await?;
                 continue;
             }
             // Until it shows it takes a moment, and another tap wouldn't help.
             for _ in 0..SHOWS {
                 screen.pause(0.15, 0.3).await;
-                self.follow(screen).await?;
+                moved = self.follow(screen).await?;
                 if self.is_picked(slot) {
                     return Ok(true);
                 }
@@ -285,27 +296,41 @@ impl Bar {
     /// How many of a unit are left now. `None` if its card isn't whole in view.
     pub async fn count(&mut self, screen: &mut Screen, slot: &Slot) -> Result<Option<u32>, Error> {
         self.follow(screen).await?;
+        Ok(self.shown(screen, slot))
+    }
+
+    /// The same in a picture that was just taken.
+    pub fn count_in(&mut self, screen: &Screen, frame: &Frame, slot: &Slot) -> Option<u32> {
+        self.see(frame.clone());
+        self.shown(screen, slot)
+    }
+
+    fn shown(&self, screen: &Screen, slot: &Slot) -> Option<u32> {
         let left = slot.left - self.pushed;
         let card = (cards::WIDTH * screen.unit()) as i32;
         if left < 0 || left + card > self.frame.width as i32 {
-            return Ok(None);
+            return None;
         }
         let near = (0.3 * cards::PITCH * screen.unit()) as i32;
         let cards = cards::read(&self.frame, &screen.known.lettering);
         let own = cards.iter().find(|c| (c.left as i32 - left).abs() < near);
         // Cards that are used up are grey, and not among them.
-        Ok(own.map_or(Some(0), |card| card.count))
+        own.map_or(Some(0), |card| card.count)
     }
 
     /// Looks how far the bar moved since the last frame, in pixels.
     async fn follow(&mut self, screen: &mut Screen) -> Result<i32, Error> {
         let frame = screen.device.frame().await?;
+        Ok(self.see(frame))
+    }
+
+    fn see(&mut self, frame: Frame) -> i32 {
         // If too many cards changed to tell, it's because units were placed,
         // and the bar doesn't move while that happens.
         let pushed = cards::pushed(&self.frame, &frame).unwrap_or(0);
         self.pushed += pushed;
         self.frame = frame;
-        Ok(pushed)
+        pushed
     }
 
     /// Drags the bar to the left, or to the right if `by` is negative, but not

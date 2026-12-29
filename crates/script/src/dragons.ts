@@ -103,8 +103,8 @@ if (funnelDragon) {
   battle.waitUntil(() => countAtEnds() <= before / 2, FUNNEL_SECONDS);
 }
 
-// 4. Abilities and spells. They come before the other units, because from here on the bot looks for
-//    a good moment all the time, also while it places units.
+// 4. Abilities. They come before the other units, because from here on the bot looks for a good
+//    moment all the time, also while it places units.
 
 // The Grand Warden protects the others as soon as they're attacked.
 battle.when(
@@ -125,15 +125,16 @@ for (const { name, kind } of battle.army) {
 // 3. All others.
 
 for (const dragon of DRAGONS) placeInLine(dragon, 0.75);
-placeInMiddle("Grand Warden");
-for (const { name, kind } of battle.army) if (kind === "siege") placeInMiddle(name);
-placeInLine("Balloon", 0.6);
 
-// Rage a bit ahead of units that are attacked, but not twice in the same place.
+// From here on spells are cast while others still land. Two dragons alone wouldn't be worth one.
+// Rage goes a bit ahead of the most units that are attacked, but not twice in the same place.
+const sizeOf = (group: Group) => Object.values(group.counts).reduce((sum, count) => sum + count, 0);
 const raged: Place[] = [];
 battle.every(1, () => {
   if (battle.left("Rage") === 0) return;
-  const attacked = battle.groups.find((group) => battle.danger(group, "air") >= 2);
+  const [attacked] = battle.groups
+    .filter((group) => battle.danger(group, "air") >= 2)
+    .toSorted((a, b) => sizeOf(b) - sizeOf(a));
   if (!attacked) return;
 
   const ahead = battle.ahead(attacked, 5);
@@ -150,7 +151,7 @@ battle.every(1, () => {
   const shooting = battle.find(...FREEZE_TARGETS).filter((defense) => {
     const isClose = groups.some((group) => distance(defense, group) < 9);
     const isFrozen = frozen.some((other) => distance(defense, other) < 1);
-    return defense.busy >= 1.5 && isClose && !isFrozen;
+    return defense.busy >= 0.5 && isClose && !isFrozen;
   });
   // The worst one comes first in the list above.
   const rank = (defense: Building) => FREEZE_TARGETS.indexOf(defense.name);
@@ -161,6 +162,10 @@ battle.every(1, () => {
   battle.cast("Freeze", place);
   frozen = battle.defenses.filter((defense) => distance(defense, place) < 3.5);
 });
+
+placeInMiddle("Grand Warden");
+for (const { name, kind } of battle.army) if (kind === "siege") placeInMiddle(name);
+placeInLine("Balloon", 0.6);
 
 // Heroes and whoever is left go last, behind the others.
 for (const { name, kind } of battle.army) if (kind === "hero") placeInMiddle(name);

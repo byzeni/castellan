@@ -20,7 +20,7 @@ const REMEMBERED: Duration = Duration::from_secs(6);
 /// How many groups are told apart.
 const MOST: usize = 5;
 /// A building is gone when it looks like that so often. Units can walk in front of it.
-const GONE: u32 = 2;
+const GONE: u32 = 3;
 
 pub struct Track {
     before: Before,
