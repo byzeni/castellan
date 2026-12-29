@@ -102,7 +102,7 @@ If something the user put first is too expensive yet, the bot saves for it: what
 
 New buildings are in the same list. The game finds a free place and the bot taps the check. From a new wall it drags along one of the arrows, which adds a whole row. New walls stand anywhere then, so they're only placed if the Town Hall may be upgraded: the game wants all new buildings before that, walls too. What the game refuses isn't tried again for an hour.
 
-Walls take what's left, the lowest ones first. The game can select several, and the bot reads how many it are before it confirms them. The list only shows one resource for them, so what there's more of pays, if the wall has a button for it.
+Walls take what's left, the lowest ones first. They can leave more in the storages than other upgrades do (`keep_gold`, `keep_elixir`), so they don't use up what the next building needs. Then nothing waits for them either, wherever the user put them. The game can select several, and the bot reads how many it are before it confirms them. The list only shows one resource for them, so what there's more of pays, if the wall has a button for it.
 
 Equipment costs ore, which nothing else needs. The cheapest is the furthest behind and goes first. What no hero wears is left out, unless the user names it.
 

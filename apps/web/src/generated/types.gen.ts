@@ -1475,6 +1475,12 @@ export type Walls = {
      * What they're paid with.
      */
     gold: boolean;
+    keep_elixir: number;
+    /**
+     * What they leave in the storages for other upgrades. It only counts if it's more than what
+     * all upgrades leave.
+     */
+    keep_gold: number;
     /**
      * The level they end at. `None` is as far as the game lets them.
      */

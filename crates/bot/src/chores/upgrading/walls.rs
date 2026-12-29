@@ -45,7 +45,7 @@ impl Screen {
             resource,
             ..offer.clone()
         };
-        let left = wish.left(resource);
+        let left = wish.left_for_walls(resource);
         let enough = left.map_or(1, |left| left / offer.price.max(1));
         let count = match level {
             Some(level) if enough > 1 => self.select_walls(level, enough.min(MOST)).await?,

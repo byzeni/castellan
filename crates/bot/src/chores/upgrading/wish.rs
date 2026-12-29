@@ -72,7 +72,10 @@ impl<'a> Wish<'a> {
         self.saving.clear();
         let one = |offer: &Offer| {
             let rank = self.wanted_rank(offer)?;
+            // Walls that leave something for others don't make them wait.
+            let leaves = offer.name == WALL && !offer.new && self.wall_keep(offer.resource) > 0;
             let waits = rank < self.wanted.choice.first.len()
+                && !leaves
                 && !self.affordable(offer)
                 && !self.is_full(offer.resource);
             waits.then(|| Saving {
@@ -199,20 +202,48 @@ impl<'a> Wish<'a> {
             chosen && self.is_spare(offer, resource)
         };
         if self.stored.is_none() || self.wanted.list.is_builder() {
-            let enough = |one: &Resource| self.left(*one).is_none_or(|left| offer.price <= left);
+            let enough = |one: &Resource| match self.left_for_walls(*one) {
+                Some(left) => offer.price <= left,
+                // Nobody knows whether enough would stay.
+                None => self.wall_keep(*one) == 0,
+            };
             let one = Some(offer.resource).filter(|one| offer.affordable && allowed(*one));
             let one = one.filter(enough);
             return one.into_iter().collect();
         }
         // The list only shows one of them.
         let mut both = vec![Resource::Gold, Resource::Elixir];
-        both.retain(|one| allowed(*one) && self.left(*one).is_some_and(|left| offer.price <= left));
-        both.sort_by_key(|one| std::cmp::Reverse(self.left(*one)));
+        let enough = |one| {
+            self.left_for_walls(one)
+                .is_some_and(|left| offer.price <= left)
+        };
+        both.retain(|one| allowed(*one) && enough(*one));
+        both.sort_by_key(|one| std::cmp::Reverse(self.left_for_walls(*one)));
         both
+    }
+
+    /// What walls leave of something for other upgrades.
+    fn wall_keep(&self, resource: Resource) -> u32 {
+        let walls = &self.wanted.settings.walls;
+        match resource {
+            Resource::Gold | Resource::BuilderGold => walls.keep_gold,
+            Resource::Elixir | Resource::BuilderElixir => walls.keep_elixir,
+            _ => 0,
+        }
+    }
+
+    /// How much of something walls can cost. `None` if it isn't known.
+    pub fn left_for_walls(&self, resource: Resource) -> Option<u32> {
+        self.left_with(resource, self.wall_keep(resource))
     }
 
     /// How much of something can be spent. `None` if it isn't known.
     pub fn left(&self, resource: Resource) -> Option<u32> {
+        self.left_with(resource, 0)
+    }
+
+    /// The same if at least `least` has to stay.
+    fn left_with(&self, resource: Resource, least: u32) -> Option<u32> {
         let (stored, keep) = (self.stored?, self.wanted.keep);
         let (has, keep) = match resource {
             Resource::Gold | Resource::BuilderGold => (stored.gold, keep.gold),
@@ -220,7 +251,7 @@ impl<'a> Wish<'a> {
             Resource::DarkElixir => (stored.dark_elixir.unwrap_or(0), keep.dark_elixir),
             _ => return None,
         };
-        Some(has.saturating_sub(keep))
+        Some(has.saturating_sub(keep.max(least)))
     }
 
     /// Notes that something was paid.
@@ -465,6 +496,36 @@ mod tests {
         let mut wish = super::samples::wish(&settings, &choice, Some((5000, 0)));
         wish.save([&hall].into_iter());
         assert!(wish.saving.is_empty());
+    }
+
+    #[test]
+    fn walls_leave_enough_for_others() {
+        let settings = Upgrades {
+            walls: Walls {
+                on: true,
+                elixir: false,
+                keep_gold: 1000,
+                ..Walls::default()
+            },
+            ..Upgrades::default()
+        };
+        let choice = Choice {
+            first: vec![WALL.into()],
+            ..on()
+        };
+        // Everything leaves 100 here, and a wall costs 300.
+        let of = |gold| wish(&settings, &choice, Some((gold, 0)));
+        assert!(of(1300).rank(&offer(WALL)).is_some());
+        assert_eq!(of(1900).left_for_walls(Resource::Gold), Some(900));
+        let mut wish = of(1299);
+        assert_eq!(wish.rank(&offer(WALL)), None);
+        // Others can have it, also if walls are first.
+        wish.save([&offer(WALL)].into_iter());
+        assert!(wish.rank(&offer("Cannon")).is_some());
+        // In the Builder Base it may not be known what's there.
+        let mut unknown = super::samples::wish(&settings, &choice, None);
+        unknown.wanted.list = List::BuilderBuildings;
+        assert_eq!(unknown.rank(&offer(WALL)), None);
     }
 
     #[test]

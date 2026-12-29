@@ -370,6 +370,10 @@ pub struct Walls {
     /// What they're paid with.
     pub gold: bool,
     pub elixir: bool,
+    /// What they leave in the storages for other upgrades. It only counts if it's more than what
+    /// all upgrades leave.
+    pub keep_gold: u32,
+    pub keep_elixir: u32,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize, ToSchema)]
@@ -588,6 +592,8 @@ impl Default for Walls {
             level: None,
             gold: true,
             elixir: true,
+            keep_gold: 0,
+            keep_elixir: 0,
         }
     }
 }

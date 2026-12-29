@@ -94,7 +94,7 @@ function BuilderBase({ config: { builder }, choices, save }: SectionProps) {
         names={choices.builder_buildings}
         save={set}
       />
-      <WallsCard walls={upgrades.walls} onChange={(walls) => set({ ...upgrades, walls })} />
+      <WallsCard builder walls={upgrades.walls} onChange={(walls) => set({ ...upgrades, walls })} />
       <Laboratory upgrades={upgrades} names={choices.builder_army} save={set} />
       {(upgrades.buildings.on || upgrades.walls.on || upgrades.research.on) && (
         <Kept keep={keep} builder onChange={(next) => change({ keep: next })} />
@@ -156,7 +156,15 @@ const PAID = [
   { value: "elixir", label: "Elixir", gold: false, elixir: true },
 ];
 
-function WallsCard({ walls, onChange }: { walls: Walls; onChange: (walls: Walls) => void }) {
+function WallsCard({
+  walls,
+  builder = false,
+  onChange,
+}: {
+  walls: Walls;
+  builder?: boolean;
+  onChange: (walls: Walls) => void;
+}) {
   const set = (change: Partial<Walls>) => onChange({ ...walls, ...change });
   const paid = PAID.find(({ gold, elixir }) => gold === walls.gold && elixir === walls.elixir);
   return (
@@ -172,6 +180,26 @@ function WallsCard({ walls, onChange }: { walls: Walls; onChange: (walls: Walls)
           }}
         />
       </GroupRow>
+      {walls.gold && (
+        <Row label="Keep gold" icon={RESOURCES[builder ? "builder_gold" : "gold"]}>
+          <NumberField
+            value={walls.keep_gold}
+            min={0}
+            max={99_999_999}
+            onChange={(keep_gold) => set({ keep_gold })}
+          />
+        </Row>
+      )}
+      {walls.elixir && (
+        <Row label="Keep elixir" icon={RESOURCES[builder ? "builder_elixir" : "elixir"]}>
+          <NumberField
+            value={walls.keep_elixir}
+            min={0}
+            max={99_999_999}
+            onChange={(keep_elixir) => set({ keep_elixir })}
+          />
+        </Row>
+      )}
       <Row label="Highest level">
         <OptionalNumberField
           value={walls.level}
