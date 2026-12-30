@@ -388,7 +388,10 @@ impl Farm {
             before,
             at: now,
         });
-        fight.first.get_or_insert(now);
+        if fight.first.is_none() {
+            // Nothing happens before the first ones land, so nobody has to look yet.
+            (fight.first, fight.looked, fight.closer) = (Some(now), now, now);
+        }
         self.screen.pause(0.1, 0.2).await;
         Ok(at.len() as u32)
     }
