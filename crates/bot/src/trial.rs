@@ -30,13 +30,14 @@ const BASES: &str = include_str!("trial/bases.json");
 const MIDDLE: f64 = 22.0;
 /// The map's tiles, with the border where units can land.
 const TILES: std::ops::Range<i32> = -3..47;
-/// How long the bot takes to pick a card, for each tap, and to see what landed.
+/// How long the bot takes to pick a card, for each tap, and until it goes on.
 const PICKS: i32 = 900;
 const TAPS: i32 = 200;
-const CHECKS: i32 = 600;
-/// How long a look takes, and how old it may get before the next one.
+const RESTS: i32 = 150;
+/// How long a look takes, and how old it may get before the next one, also while units are placed.
 const LOOKS: i32 = 1100;
 const FRESH: i32 = 1000;
+const WALK_ON: i32 = 5000;
 /// How long the bot sleeps between two looks while a script waits.
 const SLEEPS: i32 = 200;
 /// So many questions take one step of the battle.
@@ -537,13 +538,15 @@ impl Fight<'_> {
             }
             self.cards[card].left -= placed;
             landed += placed;
-            self.pass(CHECKS);
+            self.pass(RESTS);
             if placed == 0 {
                 self.say(SaidKind::Refused, format!("{unit} can't land there"));
                 break;
             }
         }
-        self.look();
+        if self.battle.time() - self.look.time > WALK_ON {
+            self.look();
+        }
         if landed > 0 {
             self.say(SaidKind::Did, format!("{landed} {unit}"));
         }
@@ -572,7 +575,7 @@ impl Fight<'_> {
             self.cards[card].left -= 1;
             self.say(SaidKind::Did, spell.into());
         }
-        self.pass(CHECKS);
+        self.pass(RESTS);
         cast
     }
 

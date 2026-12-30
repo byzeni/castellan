@@ -45,7 +45,8 @@ interface Battle {
 
   /**
    * Places units, one at each place. With a count they take turns, so with one place they all go
-   * there. Tells how many landed. That's 0 if there are none left, or none can land there.
+   * there. Tells how many were placed. That's 0 if there are none left, or no place is in reach.
+   * Those that didn't land are left again after a moment.
    */
   deploy(unit: UnitName, at: Place | Place[], count?: number): number;
   /**

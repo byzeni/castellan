@@ -22,9 +22,14 @@ const FREEZE_TARGETS = [
   "X-Bow",
 ];
 /** Tiles from one end of the front to the other. */
-const FRONT_WIDTH = 32;
+const FRONT_WIDTH = 24;
 /** The most seconds to wait for the funnel. */
-const FUNNEL_SECONDS = 4;
+const FUNNEL_SECONDS = 2;
+/** A Rage has to reach this part of the army. */
+const RAGE_SHARE = 0.5;
+/** How far it reaches in tiles, and how long it works. */
+const RAGE_RADIUS = 5;
+const RAGE_SECONDS = 15;
 /** Heroes use their ability below this health in percent. */
 const HERO_HEALTH = 45;
 
@@ -103,8 +108,19 @@ if (funnelDragon) {
   battle.waitUntil(() => countAtEnds() <= before / 2, FUNNEL_SECONDS);
 }
 
-// 4. Abilities. They come before the other units, because from here on the bot looks for a good
-//    moment all the time, also while it places units.
+// 3. All others, as quickly as possible, so they fight together.
+
+for (const dragon of DRAGONS) placeInLine(dragon, 0.75);
+placeInMiddle("Grand Warden");
+for (const { name, kind } of battle.army) if (kind === "siege") placeInMiddle(name);
+placeInLine("Balloon", 0.6);
+
+// Heroes and whoever is left go last, behind the others.
+for (const { name, kind } of battle.army) if (kind === "hero") placeInMiddle(name);
+for (const { name, kind } of battle.army) if (kind === "troop") placeInLine(name, 1);
+
+// 4. Abilities and spells. They come after all units, because looking for a good moment would hold up
+//    the others.
 
 // The Grand Warden protects the others as soon as they're attacked.
 battle.when(
@@ -122,24 +138,34 @@ for (const { name, kind } of battle.army) {
   );
 }
 
-// 3. All others.
-
-for (const dragon of DRAGONS) placeInLine(dragon, 0.75);
-
-// From here on spells are cast while others still land. Two dragons alone wouldn't be worth one.
-// Rage goes a bit ahead of the most units that are attacked, but not twice in the same place.
-const sizeOf = (group: Group) => Object.values(group.counts).reduce((sum, count) => sum + count, 0);
-const raged: Place[] = [];
+// Rage goes where most of the army will be in a moment, not where only a few are left behind.
+const raged: { place: Place; until: number }[] = [];
 battle.every(1, () => {
   if (battle.left("Rage") === 0) return;
-  const [attacked] = battle.groups
-    .filter((group) => battle.danger(group, "air") >= 2)
-    .toSorted((a, b) => sizeOf(b) - sizeOf(a));
-  if (!attacked) return;
+  const { time } = battle;
+  const isRaged = (at: Place) =>
+    raged.some(({ place, until }) => time < until && distance(place, at) < RAGE_RADIUS);
 
-  const ahead = battle.ahead(attacked, 5);
-  if (raged.some((place) => distance(place, ahead) < 5)) return;
-  if (battle.cast("Rage", ahead)) raged.push(ahead);
+  const army = battle.units().map((unit) => ({
+    ...battle.ahead(unit, 3),
+    size: DRAGONS.includes(unit.name) ? 1 : 0.2,
+  }));
+  const sizeOf = (units: typeof army) => units.reduce((sum, { size }) => sum + size, 0);
+  const calm = army.filter((unit) => !isRaged(unit));
+
+  let best: Place | undefined;
+  let most = sizeOf(army) * RAGE_SHARE;
+  for (const unit of calm) {
+    const place = battle.cover("Rage", unit, calm);
+    const reached = sizeOf(calm.filter((other) => distance(place, other) < RAGE_RADIUS));
+    if (reached > most && battle.danger(place, "air") >= 2) {
+      best = place;
+      most = reached;
+    }
+  }
+  if (best && battle.cast("Rage", best)) {
+    raged.push({ place: best, until: time + RAGE_SECONDS });
+  }
 });
 
 // Freeze for a defense that has been shooting at units for a moment, together with as many others
@@ -163,10 +189,6 @@ battle.every(1, () => {
   frozen = battle.defenses.filter((defense) => distance(defense, place) < 3.5);
 });
 
-placeInMiddle("Grand Warden");
-for (const { name, kind } of battle.army) if (kind === "siege") placeInMiddle(name);
-placeInLine("Balloon", 0.6);
-
-// Heroes and whoever is left go last, behind the others.
-for (const { name, kind } of battle.army) if (kind === "hero") placeInMiddle(name);
-for (const { name, kind } of battle.army) if (kind === "troop") placeInLine(name, 1);
+// Whoever didn't land tries again.
+battle.wait(2);
+for (const { name, kind } of battle.army) if (kind !== "spell") placeInLine(name, 0.5);

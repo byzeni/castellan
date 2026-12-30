@@ -16,6 +16,8 @@ use crate::screen::Screen;
 
 /// How often to look whether a card is selected before it's tapped again.
 const SHOWS: usize = 4;
+/// A bar that was looked at so short ago is where it was.
+const STILL: Duration = Duration::from_secs(2);
 /// How long the choice of siege machines may take to open.
 const OPENS: Duration = Duration::from_secs(4);
 
@@ -37,6 +39,7 @@ pub struct Bar {
     /// How far the bar is dragged to the left.
     pushed: i32,
     frame: Frame,
+    looked: Instant,
 }
 
 impl Bar {
@@ -46,6 +49,7 @@ impl Bar {
             slots: Vec::new(),
             pushed: 0,
             frame: screen.device.frame().await?,
+            looked: Instant::now(),
         };
         loop {
             let width = bar.frame.width as i32;
@@ -196,15 +200,20 @@ impl Bar {
             {
                 return Ok(false);
             }
-            let left = hero.left - self.pushed;
-            let card = (cards::WIDTH * screen.unit()) as i32;
-            let in_view = left >= 0 && left + card <= self.frame.width as i32;
-            if !in_view || self.health(&self.frame, hero).is_some() {
+            if !self.waits(screen, &self.frame, hero) {
                 return Ok(false);
             }
             screen.pause(0.4, 0.6).await;
         }
         Ok(true)
+    }
+
+    /// Whether a card is in view and shows no health.
+    pub fn waits(&self, screen: &Screen, frame: &Frame, slot: &Slot) -> bool {
+        let left = slot.left - self.pushed;
+        let card = (cards::WIDTH * screen.unit()) as i32;
+        let in_view = left >= 0 && left + card <= frame.width as i32;
+        in_view && self.health(frame, slot).is_none()
     }
 
     /// Uses the ability of a hero that's fighting. `false` if its card didn't come into view.
@@ -267,7 +276,10 @@ impl Bar {
     /// possible, like when it's used up.
     pub async fn pick(&mut self, screen: &mut Screen, slot: &Slot) -> Result<bool, Error> {
         let start = Instant::now();
-        let mut moved = self.follow(screen).await?;
+        let mut moved = 0;
+        if self.looked.elapsed() > STILL {
+            moved = self.follow(screen).await?;
+        }
         while start.elapsed() < Duration::from_secs(8) {
             // It can still be from the last time.
             if self.is_picked(slot) {
@@ -330,6 +342,7 @@ impl Bar {
         let pushed = cards::pushed(&self.frame, &frame).unwrap_or(0);
         self.pushed += pushed;
         self.frame = frame;
+        self.looked = Instant::now();
         pushed
     }
 

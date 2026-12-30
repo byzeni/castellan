@@ -21,20 +21,27 @@ use crate::attack::on_screen;
 use crate::attack::playing::Playing;
 use crate::attack::sight::Sight;
 use crate::known::facts::{self, AllFacts};
+use crate::screen::Screen;
 use crate::screen::view::View;
 
 /// How old what a script gets to see may be.
 const FRESH: Duration = Duration::from_secs(1);
 /// When it was last watched so short ago, nothing has to be checked before a tap.
-const KNOWN: Duration = Duration::from_secs(3);
+const KNOWN: Duration = Duration::from_secs(6);
 /// How often to look closer, whether the game still runs and what covers the battle.
 const CLOSER: Duration = Duration::from_secs(5);
 /// A hero whose card shows no health for this long has fallen.
 const GONE: Duration = Duration::from_secs(3);
 /// How long a battle lasts from the first unit on.
 const LENGTH: Duration = Duration::from_secs(180);
-/// How old the last look may be after some were placed. Units are followed from one to the next.
-const WALK_ON: Duration = Duration::from_millis(1500);
+/// How old the last look may be after some were placed. Units are followed from one to the next, but
+/// a look takes longer than placing a card.
+const WALK_ON: Duration = Duration::from_secs(5);
+/// How long a card takes to show that units landed, and that a hero or a siege machine did.
+const LANDS: Duration = Duration::from_millis(400);
+const FIGHTS: Duration = Duration::from_millis(1200);
+/// How often to look whether the last ones landed, once the script is done.
+const LAST_LOOKS: usize = 4;
 
 /// What the script's battle looks like.
 struct Fight<'a> {
@@ -43,9 +50,8 @@ struct Fight<'a> {
     bar: Bar,
     /// How many of each slot are left.
     left: Vec<u32>,
-    /// Slots of spells that were just cast, and how many there were before. The next look tells
-    /// whether they landed.
-    cast: Vec<(usize, u32)>,
+    /// What was just tapped. The next look tells whether it landed.
+    tapped: Vec<Tapped>,
     damage: u32,
     standing: Vec<Building>,
     heroes: Vec<Hero>,
@@ -57,11 +63,18 @@ struct Fight<'a> {
     /// When it was last watched, and when more closely.
     looked: Instant,
     closer: Instant,
-    /// Whether the script placed anything, and when it did first.
-    placed: bool,
+    /// When the script placed something first.
     first: Option<Instant>,
     /// What's left to take.
     loot: Loot,
+}
+
+/// Units or a spell that nobody has seen landing yet.
+struct Tapped {
+    slot: usize,
+    /// How many there were before.
+    before: u32,
+    at: Instant,
 }
 
 /// A hero that was seen fighting, as its card showed it last.
@@ -105,7 +118,7 @@ impl Farm {
             base,
             left: bar.slots.iter().map(|s| s.count.unwrap_or(1)).collect(),
             bar,
-            cast: Vec::new(),
+            tapped: Vec::new(),
             damage: 0,
             standing: base.buildings.clone(),
             heroes: Vec::new(),
@@ -114,7 +127,6 @@ impl Farm {
             over: false,
             looked: Instant::now(),
             closer: Instant::now(),
-            placed: false,
             first: None,
             loot: loot.unwrap_or_default(),
         };
@@ -132,12 +144,18 @@ impl Farm {
                 }
             }
         }
+        for _ in 0..LAST_LOOKS {
+            if fight.over || fight.tapped.is_empty() {
+                break;
+            }
+            self.watch(&mut fight).await?;
+        }
         self.stop_seeing();
         let seen = Seen {
             damage: fight.damage,
             left: fight.loot,
         };
-        let played = fight.placed || fight.over;
+        let played = fight.over || fight.placed_any();
         Ok((fight.bar, played.then_some(seen)))
     }
 
@@ -303,7 +321,8 @@ impl Farm {
         })
     }
 
-    /// Places as many of a unit as there are and as can land. How many did.
+    /// Places as many of a unit as there are, and tells how many. Those that didn't land are left
+    /// again after the next look.
     async fn deploy(
         &mut self,
         fight: &mut Fight<'_>,
@@ -318,7 +337,7 @@ impl Farm {
                 "{far} of {wanted} places for {unit} aren't in reach"
             ));
         }
-        let mut landed = 0;
+        let mut all = 0;
         // Several cards can have the same unit.
         while !at.is_empty() {
             let Some(slot) = fight.slot(unit, |kind| kind != Kind::Spell) else {
@@ -327,28 +346,19 @@ impl Farm {
             };
             let later = at.split_off(at.len().min(fight.left[slot] as usize));
             let placed = self.put(fight, slot, &at).await?;
-            landed += placed;
+            all += placed;
             if placed == 0 {
-                refused(&format!("{unit} can't land there"));
                 break;
             }
             at = later;
         }
-        if landed == 0 {
-            return Ok(0);
-        }
-        let placed = fight.placed_of(unit);
-        if let Some(sight) = &mut self.sight {
-            sight.at_most(unit, placed);
-        }
-        // The others walk on while many are placed, but every look takes longer than the taps.
-        if fight.looked.elapsed() > WALK_ON {
+        if all > 0 && fight.looked.elapsed() > WALK_ON {
             self.watch(fight).await?;
         }
-        Ok(landed)
+        Ok(all)
     }
 
-    /// Taps places with a unit or spell. How many landed.
+    /// Taps places with a unit or spell. How many, which is none if its card can't be selected.
     async fn put(
         &mut self,
         fight: &mut Fight<'_>,
@@ -356,48 +366,31 @@ impl Farm {
         at: &[Place],
     ) -> Result<u32, Error> {
         let unit = fight.bar.slots[slot].clone();
-        if fight.bar.pick(&mut self.screen, &unit).await? {
-            let at: Vec<(f64, f64)> = at.iter().map(|at| (at.x, at.y)).collect();
-            self.screen.taps(&on_screen(fight.base, &at)).await?;
-            let before = fight.left[slot];
-            fight.left[slot] = before.saturating_sub(at.len() as u32);
-            if unit.kind == Kind::Spell {
-                self.note("spell", &unit, &at);
-                debug!("Cast {}", named(&unit));
-                // Others are waiting for the next one, so nobody waits for the number to change.
-                fight.cast.push((slot, before));
-                fight.placed = true;
-                fight.first.get_or_insert_with(Instant::now);
-                self.screen.pause(0.1, 0.2).await;
-                return Ok(at.len() as u32);
-            }
-            self.placed(&unit, &at);
-            // What didn't land is still there. The number takes a moment to change.
-            for _ in 0..3 {
-                self.screen.pause(0.3, 0.5).await;
-                let count = fight.bar.count(&mut self.screen, &unit).await?;
-                // Heroes and sieges have none, only their health tells.
-                let Some(count) = count.filter(|_| unit.count.is_some()) else {
-                    if unit.count.is_none()
-                        && matches!(unit.kind, Kind::Hero | Kind::Siege)
-                        && fight.bar.is_waiting(&mut self.screen, &unit).await?
-                    {
-                        fight.left[slot] = before;
-                    }
-                    break;
-                };
-                fight.left[slot] = count;
-                if count < before {
-                    break;
-                }
-            }
-            if fight.left[slot] < before {
-                fight.placed = true;
-                fight.first.get_or_insert_with(Instant::now);
-            }
-            return Ok(before.saturating_sub(fight.left[slot]));
+        if !fight.bar.pick(&mut self.screen, &unit).await? {
+            return Ok(0);
         }
-        Ok(0)
+        let at: Vec<(f64, f64)> = at.iter().map(|at| (at.x, at.y)).collect();
+        self.screen.taps(&on_screen(fight.base, &at)).await?;
+        if unit.kind == Kind::Spell {
+            self.note("spell", &unit, &at);
+            let (x, y) = at[0];
+            debug!("Cast {} at {x:.1}, {y:.1}", named(&unit));
+        } else {
+            self.placed(&unit, &at);
+            debug!("Placed {} {}", at.len(), named(&unit));
+        }
+        // Others are waiting for the next card, so nobody waits for this one to change.
+        let before = fight.left[slot];
+        fight.left[slot] = before.saturating_sub(at.len() as u32);
+        let now = Instant::now();
+        fight.tapped.push(Tapped {
+            slot,
+            before,
+            at: now,
+        });
+        fight.first.get_or_insert(now);
+        self.screen.pause(0.1, 0.2).await;
+        Ok(at.len() as u32)
     }
 
     fn loot(&self, frame: &Frame) -> Option<Loot> {
@@ -419,13 +412,11 @@ impl Farm {
         if fight.over {
             return Ok(());
         }
-        for (slot, before) in std::mem::take(&mut fight.cast) {
-            let unit = &fight.bar.slots[slot].clone();
-            if let Some(count) = fight.bar.count_in(&self.screen, frame, unit) {
-                fight.left[slot] = count;
-                if count >= before {
-                    refused(&format!("{} didn't land", named(unit)));
-                }
+        for unit in fight.missed(&self.screen, &frames) {
+            refused(&format!("{unit} didn't land"));
+            let placed = fight.placed_of(&unit);
+            if let Some(sight) = &mut self.sight {
+                sight.at_most(&unit, placed);
             }
         }
         let read = battle::damage(&self.screen.known.scene(frame));
@@ -478,6 +469,45 @@ impl Fight<'_> {
                 seen: Instant::now(),
             });
         }
+    }
+
+    /// Looks at the cards of what was tapped, and counts what didn't land as left again. Which
+    /// units that were.
+    fn missed(&mut self, screen: &Screen, frames: &[Frame]) -> Vec<String> {
+        let Some(frame) = frames.last() else {
+            return Vec::new();
+        };
+        let mut missed = Vec::new();
+        for tapped in std::mem::take(&mut self.tapped) {
+            let unit = self.bar.slots[tapped.slot].clone();
+            // Heroes and siege machines have no number, only their health tells.
+            let alone = unit.count.is_none() && matches!(unit.kind, Kind::Hero | Kind::Siege);
+            if tapped.at.elapsed() < if alone { FIGHTS } else { LANDS } {
+                self.tapped.push(tapped);
+                continue;
+            }
+            let left = self.bar.count_in(screen, frame, &unit);
+            let left = if alone {
+                // The health can be missing for a moment.
+                let mut last = frames.iter().rev().take(2);
+                let waits =
+                    left != Some(0) && last.all(|frame| self.bar.waits(screen, frame, &unit));
+                waits.then_some(tapped.before)
+            } else {
+                left.filter(|_| unit.count.is_some())
+            };
+            let Some(left) = left else { continue };
+            if left > self.left[tapped.slot] {
+                missed.push(named(&unit).to_owned());
+            }
+            self.left[tapped.slot] = left;
+        }
+        missed
+    }
+
+    fn placed_any(&self) -> bool {
+        let mut cards = self.bar.slots.iter().zip(&self.left);
+        cards.any(|(slot, left)| *left < slot.count.unwrap_or(1))
     }
 
     /// How many of a unit were placed, as its card tells.
