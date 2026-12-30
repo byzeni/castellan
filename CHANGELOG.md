@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.11.2](https://github.com/byzeni/castellan/compare/v0.11.1...v0.11.2) (2026-12-30)
+
+
+### Bug Fixes
+
+* all units land before spells, and Rage goes where most of the army is ([10fa992](https://github.com/byzeni/castellan/commit/10fa992edfa16120052c7a3d1f69b3ea5c09e659))
+
 ## [0.11.1](https://github.com/byzeni/castellan/compare/v0.11.0...v0.11.1) (2026-12-29)
 
 
