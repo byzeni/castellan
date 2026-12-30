@@ -5,7 +5,7 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "typecheck": "tsc"
+    "typecheck": "tsc && tsc -p ../../crates/script/types/home.json && tsc -p ../../crates/script/types/builder.json"
   },
   "dependencies": {
     "@codemirror/autocomplete": "^6.20.4",

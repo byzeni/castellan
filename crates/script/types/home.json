@@ -1,0 +1,21 @@
+{
+  "compilerOptions": {
+    "target": "ES2023",
+    "lib": [
+      "ES2023"
+    ],
+    "types": [],
+    "strict": true,
+    "erasableSyntaxOnly": true,
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "moduleDetection": "force",
+    "noEmit": true
+  },
+  "files": [
+    "../src/shared.d.ts",
+    "../src/home.d.ts",
+    "../src/dragons.ts",
+    "../src/home.ts"
+  ]
+}

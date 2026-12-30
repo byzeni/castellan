@@ -1,0 +1,22 @@
+{
+  "compilerOptions": {
+    "target": "ES2023",
+    "lib": [
+      "ES2023"
+    ],
+    "types": [],
+    "strict": true,
+    "erasableSyntaxOnly": true,
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "moduleDetection": "force",
+    "noEmit": true
+  },
+  "files": [
+    "../src/shared.d.ts",
+    "../src/builder.d.ts",
+    "../src/builder/bot.ts",
+    "../src/builder/example.ts",
+    "../src/builder/witches.ts"
+  ]
+}

@@ -1,10 +1,11 @@
 // Electro Dragons
 //
 // 1. Finds the best place to attack from.
-// 2. Two dragons clear both ends of the front first. That's the funnel: the others then fly to the
-//    middle of the base instead of around it.
-// 3. All others follow in a line.
-// 4. Spells and hero abilities are used when they're needed.
+// 2. All units land there at once, the dragons first.
+// 3. Spells and hero abilities are used when they're needed.
+//
+// There's no funnel: Electro Dragons only attack every 3.5 seconds, so until one is made the others
+// have lost more time than it's worth.
 //
 // Made for about 8 Electro Dragons, 8 Balloons, a Stone Slammer, 4 Rage and 3 Freeze. Other dragons
 // work, too. Set the Grand Warden to air in the game, a script can't.
@@ -22,9 +23,7 @@ const FREEZE_TARGETS = [
   "X-Bow",
 ];
 /** Tiles from one end of the front to the other. */
-const FRONT_WIDTH = 24;
-/** The most seconds to wait for the funnel. */
-const FUNNEL_SECONDS = 2;
+const FRONT_WIDTH = 18;
 /** A Rage has to reach this part of the army. */
 const RAGE_SHARE = 0.5;
 /** How far it reaches in tiles, and how long it works. */
@@ -95,31 +94,18 @@ function placeInMiddle(unit: string) {
   if (battle.left(unit) > 0) battle.deploy(unit, start);
 }
 
-// 2. The funnel.
+// 2. All units, as quickly as possible, so they fight together.
 
-const funnelDragon = DRAGONS.find((dragon) => battle.left(dragon) > 3);
-if (funnelDragon) {
-  const ends = battle.spread(start, FRONT_WIDTH, 2);
-  const countAtEnds = () =>
-    battle.buildings.filter((building) => ends.some((end) => distance(end, building) < 6)).length;
-
-  battle.deploy(funnelDragon, ends);
-  const before = countAtEnds();
-  battle.waitUntil(() => countAtEnds() <= before / 2, FUNNEL_SECONDS);
-}
-
-// 3. All others, as quickly as possible, so they fight together.
-
-for (const dragon of DRAGONS) placeInLine(dragon, 0.75);
+for (const dragon of DRAGONS) placeInLine(dragon, 1);
 placeInMiddle("Grand Warden");
 for (const { name, kind } of battle.army) if (kind === "siege") placeInMiddle(name);
-placeInLine("Balloon", 0.6);
+placeInLine("Balloon", 0.8);
 
 // Heroes and whoever is left go last, behind the others.
 for (const { name, kind } of battle.army) if (kind === "hero") placeInMiddle(name);
 for (const { name, kind } of battle.army) if (kind === "troop") placeInLine(name, 1);
 
-// 4. Abilities and spells. They come after all units, because looking for a good moment would hold up
+// 3. Abilities and spells. They come after all units, because looking for a good moment would hold up
 //    the others.
 
 // The Grand Warden protects the others as soon as they're attacked.
@@ -138,6 +124,11 @@ for (const { name, kind } of battle.army) {
   );
 }
 
+const middleOf = (places: Place[]): Place => ({
+  x: places.reduce((sum, { x }) => sum + x, 0) / places.length,
+  y: places.reduce((sum, { y }) => sum + y, 0) / places.length,
+});
+
 // Rage goes where most of the army will be in a moment, not where only a few are left behind.
 const raged: { place: Place; until: number }[] = [];
 battle.every(1, () => {
@@ -148,16 +139,17 @@ battle.every(1, () => {
 
   const army = battle.units().map((unit) => ({
     ...battle.ahead(unit, 3),
-    size: DRAGONS.includes(unit.name) ? 1 : 0.2,
+    weight: DRAGONS.includes(unit.name) ? 1 : 0.2,
   }));
-  const sizeOf = (units: typeof army) => units.reduce((sum, { size }) => sum + size, 0);
+  const weigh = (units: typeof army) => units.reduce((sum, { weight }) => sum + weight, 0);
   const calm = army.filter((unit) => !isRaged(unit));
 
   let best: Place | undefined;
-  let most = sizeOf(army) * RAGE_SHARE;
+  let most = weigh(army) * RAGE_SHARE;
   for (const unit of calm) {
-    const place = battle.cover("Rage", unit, calm);
-    const reached = sizeOf(calm.filter((other) => distance(place, other) < RAGE_RADIUS));
+    const near = calm.filter((other) => distance(unit, other) < RAGE_RADIUS);
+    const place = middleOf(near);
+    const reached = weigh(calm.filter((other) => distance(place, other) < RAGE_RADIUS));
     if (reached > most && battle.danger(place, "air") >= 2) {
       best = place;
       most = reached;
