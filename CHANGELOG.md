@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.11.3](https://github.com/byzeni/castellan/compare/v0.11.2...v0.11.3) (2027-01-01)
+
+
+### Bug Fixes
+
+* Electro Dragons attack without a funnel, and templates are type-checked ([0e6c289](https://github.com/byzeni/castellan/commit/0e6c289c3eb27f7a1ad415a02526a9fa85b3ef1c))
+* the bot doesn't stop to look while the first units are placed ([df15a65](https://github.com/byzeni/castellan/commit/df15a65a324ec643acd3d3dc3156006ec920e03e))
+* the bot opens cards with something new, like a pet ([9d678dc](https://github.com/byzeni/castellan/commit/9d678dc6afb94ec88b17b55d8fc9333c35939150))
+
 ## [0.11.2](https://github.com/byzeni/castellan/compare/v0.11.1...v0.11.2) (2026-12-30)
 
 
