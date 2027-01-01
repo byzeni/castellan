@@ -13,8 +13,9 @@ const NAME: Text<'static> = Text::at("", middle(0.0, 434.7), 22.0);
 /// fit.
 const BUTTONS: Area = Area::new(left(0.0, 529.0), right(0.0, 543.0));
 const SIZES: RangeInclusive<f64> = 10.0..=14.25;
-/// What's over a helper who has worked today, in the font of signs.
-const ASLEEP: (&str, f64) = ("Available in:", 16.0);
+/// What's over a helper who has worked today or still does, in the font of signs.
+const ASLEEP: [&str; 2] = ["Available in:", "Boost left:"];
+const ASLEEP_SIZE: f64 = 16.0;
 const ASLEEP_AT: Area = Area::new(left(0.0, 461.0), right(0.0, 467.0));
 /// The middle of the buttons themselves.
 const MIDDLE: f64 = 502.0;
@@ -37,9 +38,10 @@ pub fn button(frame: &Frame, lettering: &Lettering, text: &str) -> Option<(f64, 
     Some((best.at.0, MIDDLE * scene.unit))
 }
 
-/// Whether a helper of the hut that's selected has worked today. They have no button then.
+/// Whether a helper of the hut that's selected has worked today, or still does. They have no button
+/// then.
 pub fn is_asleep(frame: &Frame, signs: &Lettering) -> bool {
-    let (text, size) = ASLEEP;
     let scene = Scene::new(frame, signs);
-    scene.search(text, size, ASLEEP_AT, FIT).is_some()
+    let says = |text: &str| scene.search(text, ASLEEP_SIZE, ASLEEP_AT, FIT).is_some();
+    ASLEEP.into_iter().any(says)
 }
