@@ -78,7 +78,7 @@ impl Screen {
             }
             View::SkipChest => self.go(look, Word::Yes).await,
             View::Chest => {
-                // It opens after four, sooner than waiting for a way to skip it.
+                // It opens after four, sooner than waiting for a way to skip it. A card does after three.
                 for _ in 0..4 {
                     self.tap_place(CHEST, 0.1, 0.1).await?;
                     self.pause(0.5, 0.9).await;

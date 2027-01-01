@@ -67,7 +67,7 @@ const fn look(word: Word, text: &'static str, sizes: &'static [f64], area: Area)
     }
 }
 
-const LOOKS: [Look; 24] = [
+const LOOKS: [Look; 25] = [
     // What it is comes first, so it can be further right.
     look(
         Word::Unlocked,
@@ -173,6 +173,13 @@ const LOOKS: [Look; 24] = [
         "Tap!",
         &[18.0],
         Area::new(middle(-113.8, 76.8), middle(113.8, 179.2)),
+    ),
+    // The same over the card of something new, like a pet. It moves up and down.
+    look(
+        Word::Tap,
+        "Tap!",
+        &[26.75],
+        Area::new(middle(-56.9, 64.0), middle(56.9, 115.2)),
     ),
     look(
         Word::Continue,

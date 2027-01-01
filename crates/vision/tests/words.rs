@@ -32,6 +32,7 @@ fn finds_the_buttons_and_nothing_else() {
         let file = format!("data/screens/home/unlocked-{new}.png");
         json!({ "file": file, "words": ["Unlocked"] })
     }));
+    screens.push(json!({ "file": "data/screens/home/reward-card.png", "words": ["Tap"] }));
     let font = std::fs::read(common::root().join("data/assets/font/Supercell-Magic.ttf"));
     let words = Words::new(&Lettering::new(font.unwrap()).unwrap(), 720);
     // Each screen takes a while, and there are many.
