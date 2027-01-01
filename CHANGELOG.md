@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.11.4](https://github.com/byzeni/castellan/compare/v0.11.3...v0.11.4) (2027-01-01)
+
+
+### Bug Fixes
+
+* helpers that still work aren't looked for again ([4e8701a](https://github.com/byzeni/castellan/commit/4e8701a63c43b7be9d3ef6a9aea0b02630f00ddc))
+
 ## [0.11.3](https://github.com/byzeni/castellan/compare/v0.11.2...v0.11.3) (2027-01-01)
 
 
